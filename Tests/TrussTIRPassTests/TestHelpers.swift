@@ -33,7 +33,11 @@ func runTIRPass(_ source: String, filepath: String = "test.truss") -> (Context, 
     let folder = ExpressionFolder(context: context, table: table)
     programs = programs.map { folder.rewrite($0) }
     TypeBuilder(context: context).visitProgram(program)
-    TypeChecker(context: context).checkAll(programs)
+    let typeChecker = TypeChecker(context: context)
+    for state in TypeChecker.State.allCases {
+        typeChecker.state = state
+        typeChecker.visitProgram(program)
+    }
     AttributeChecker(context: context).visitProgram(program)
     ModifierChecker(context: context).visitProgram(program)
     AccessChecker(context: context).visitProgram(program)

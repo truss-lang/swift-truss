@@ -485,6 +485,26 @@ func extensionMemberOfNotBackfilledWhenBaseUnresolved() throws {
 }
 
 @Test
+func initWithoutBodyIsAbstract() throws {
+    let (_, program) = runEnter([
+        """
+        protocol P { init() }
+        abstract class A { init() }
+        """,
+    ])
+    let packageScope = program[0].packageSymbol!.scope
+    let p = packageScope.types["P"] as! Symbol.NominalTypeSymbol
+    let requirement = try #require(p.scope.values["init"]?.first as? Symbol.FunctionSymbol)
+    #expect(requirement.isAbstract)
+    #expect(requirement.scope.values["self"] == nil)
+
+    let a = packageScope.types["A"] as! Symbol.NominalTypeSymbol
+    let abstractInit = try #require(a.scope.values["init"]?.first as? Symbol.FunctionSymbol)
+    #expect(abstractInit.isAbstract)
+    #expect(abstractInit.scope.values["self"] == nil)
+}
+
+@Test
 func noSelfSymbolForNonInstanceCallables() throws {
     let (context, program) = runEnter([
         """

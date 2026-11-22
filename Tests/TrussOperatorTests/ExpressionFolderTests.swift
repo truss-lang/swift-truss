@@ -567,7 +567,13 @@ func runFoldedTyped(_ sources: [String]) -> (Context, [AST.Program]) {
     for program in folded {
         TypeBuilder(context: context).visitProgram(program)
     }
-    TypeChecker(context: context).checkAll(folded)
+    let typeChecker = TypeChecker(context: context)
+    for state in TypeChecker.State.allCases {
+        typeChecker.state = state
+        for program in folded {
+            typeChecker.visitProgram(program)
+        }
+    }
     return (context, folded)
 }
 

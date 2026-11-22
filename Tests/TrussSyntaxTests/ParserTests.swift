@@ -1145,6 +1145,18 @@ func parseInitWithParameters() throws {
 }
 
 @Test
+func parseInitWithoutBody() throws {
+    let statements = parseStatements("protocol P { init(x: Int) }")
+    let protocolDecl = statements[0] as? AST.ProtocolDecl
+    try #require(protocolDecl != nil)
+    let initDecl = protocolDecl!.body[0] as? AST.InitDecl
+    try #require(initDecl != nil)
+    #expect(initDecl!.body == nil)
+    try #require(initDecl!.parameters.count == 1)
+    #expect(initDecl!.parameters[0].name.value == "x")
+}
+
+@Test
 func parseInitWithLabelAndDefaultValue() throws {
     let statements = parseStatements("struct S { init(_ a: Int, b: Int = 42) {} }")
     let structDecl = statements[0] as? AST.StructDecl

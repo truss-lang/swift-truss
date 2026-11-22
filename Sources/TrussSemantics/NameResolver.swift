@@ -268,15 +268,15 @@ public final class NameResolver: AST.Visitor {
         guard let objectSymbol = resolvedSymbol(memberAccess.object) else {
             return nil
         }
-        let (symbol, overloads): (Symbol.Symbol?, [Symbol.FunctionSymbol]?)
-        if let typeSymbol = objectSymbol as? Symbol.NominalTypeSymbol {
-            (symbol, overloads) = memberResolution(memberAccess.member.value, in: typeSymbol)
-        } else if let moduleSymbol = objectSymbol as? Symbol.ModuleSymbol {
-            (symbol, overloads) = memberResolution(memberAccess.member.value, in: moduleSymbol.scope)
-        } else if let packageSymbol = objectSymbol as? Symbol.PackageSymbol {
-            (symbol, overloads) = memberResolution(memberAccess.member.value, in: packageSymbol.scope)
-        } else {
-            return nil
+        let (symbol, overloads): (Symbol.Symbol?, [Symbol.FunctionSymbol]?) = switch objectSymbol {
+        case let typeSymbol as Symbol.NominalTypeSymbol:
+            memberResolution(memberAccess.member.value, in: typeSymbol)
+        case let moduleSymbol as Symbol.ModuleSymbol:
+            memberResolution(memberAccess.member.value, in: moduleSymbol.scope)
+        case let packageSymbol as Symbol.PackageSymbol:
+            memberResolution(memberAccess.member.value, in: packageSymbol.scope)
+        default:
+            (nil, nil)
         }
         memberAccess.symbol = symbol
         memberAccess.overloads = overloads

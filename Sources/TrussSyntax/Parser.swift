@@ -2265,17 +2265,14 @@ public final class Parser {
             }
         }
         let (asyncToken, throwsClause) = parseClosureEffects()
-        guard let t3 = peek else {
-            emitError("expected '{' after initializer parameters", at: endOfFile)
-            return errorStatement(from: token, to: endOfFile)
+        let body: [AST.Statement]?
+        if let t3 = peek, case .Separator(.OpenBrace) = t3.kind {
+            index += 1
+            body = parseStatements()
+            consumeCloseBrace(after: "initializer")
+        } else {
+            body = nil
         }
-        guard case .Separator(.OpenBrace) = t3.kind else {
-            emitError("expected '{' after initializer parameters, but got '\(t3.value)'", at: t3)
-            return errorStatement(from: token, to: t3)
-        }
-        index += 1
-        let body = parseStatements()
-        consumeCloseBrace(after: "initializer")
         return AST.InitDecl(
             modifiers, attributes, token, optionalToken, genericDecl, parameters,
             asyncToken, throwsClause, body,

@@ -20,6 +20,14 @@ func printSimpleFunction() {
 }
 
 @Test
+func printInitWithoutBody() {
+    #expect(
+        printProgram("protocol P {\n    init(x: Int)\n}")
+            == "protocol P {\n    init(x: Int)\n}"
+    )
+}
+
+@Test
 func printIfElse() {
     #expect(
         printProgram(

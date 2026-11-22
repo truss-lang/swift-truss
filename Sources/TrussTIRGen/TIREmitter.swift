@@ -245,10 +245,11 @@ public final class TIREmitter: AST.Visitor {
 
     @discardableResult
     public override func visitInitDecl(_ initDecl: AST.InitDecl, additional _: Any? = nil) -> Any? {
-        guard let symbol = initDecl.symbol,
+        guard let body = initDecl.body,
+              let symbol = initDecl.symbol,
               let fn = gen.functionsBySymbol[symbol.id]
         else {
-            fatalError("unreachable")
+            return nil
         }
         fn.sourceRange = initDecl.sourceRange
         emitFunctionBody(
@@ -261,7 +262,7 @@ public final class TIREmitter: AST.Visitor {
             {
                 emitDefaultFieldInitializers(of: owner, selfValue: getSelf())
             }
-            visitStatements(initDecl.body)
+            visitStatements(body)
             emitFunctionNormalExit()
         } prologue: { [self] in
             bindLocal("<self>", fn.parameters[0])

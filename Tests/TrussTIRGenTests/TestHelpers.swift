@@ -99,7 +99,13 @@ func runTIRGenModules(_ sources: [String]) -> (Context, [TIR.Module]) {
     for program in programs {
         TypeBuilder(context: context).visitProgram(program)
     }
-    TypeChecker(context: context).checkAll(programs)
+    let typeChecker = TypeChecker(context: context)
+    for state in TypeChecker.State.allCases {
+        typeChecker.state = state
+        for program in programs {
+            typeChecker.visitProgram(program)
+        }
+    }
     for program in programs {
         AttributeChecker(context: context).visitProgram(program)
         ModifierChecker(context: context).visitProgram(program)

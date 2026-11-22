@@ -1940,10 +1940,11 @@ func useBeforeDefinitionInInitInfersType() throws {
     ])
     let structDecl = try #require(programs[0].statements[1] as? AST.StructDecl)
     let initDecl = try #require(structDecl.body[1] as? AST.InitDecl)
-    let yDecl = try #require(initDecl.body[0] as? AST.VariableDecl)
+    let body = try #require(initDecl.body)
+    let yDecl = try #require(body[0] as? AST.VariableDecl)
     let yType = try #require(yDecl.symbol?.type)
     #expect(yType is TrussType.StructType)
-    let bDecl = try #require(initDecl.body[1] as? AST.VariableDecl)
+    let bDecl = try #require(body[1] as? AST.VariableDecl)
     let bType = try #require(bDecl.symbol?.type)
     #expect(bType as AnyObject === yType as AnyObject)
 }

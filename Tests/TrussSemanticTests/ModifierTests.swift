@@ -66,6 +66,40 @@ func abstractMemberInNonAbstractClass() {
 }
 
 @Test
+func initWithoutBodyInProtocol() {
+    expectNoError("protocol P { init() }")
+}
+
+@Test
+func initWithoutBodyInAbstractClass() {
+    expectNoError("abstract class C { init() }")
+}
+
+@Test
+func initWithoutBodyInStruct() {
+    expectError(
+        "struct S { init() }",
+        "'abstract' initializer can only be declared in a class or protocol"
+    )
+}
+
+@Test
+func initWithoutBodyInNonAbstractClass() {
+    expectError(
+        "class C { init() }",
+        "'abstract' member in non-abstract class"
+    )
+}
+
+@Test
+func abstractInitializerWithBody() {
+    expectError(
+        "abstract class C {\n    abstract init() {}\n}",
+        "'abstract' initializer cannot have a body"
+    )
+}
+
+@Test
 func finalOnStruct() {
     expectError("final struct S {}", "'final' modifier cannot be applied to 'struct'")
 }

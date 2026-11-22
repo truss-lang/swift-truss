@@ -77,8 +77,12 @@ func runTypeChecker(_ sources: [String], installBuiltin: Bool = false)
     for program in programs {
         TypeBuilder(context: context).visitProgram(program)
     }
-    for program in programs {
-        TypeChecker(context: context).visitProgram(program)
+    let typeChecker = TypeChecker(context: context)
+    for state in TypeChecker.State.allCases {
+        typeChecker.state = state
+        for program in programs {
+            typeChecker.visitProgram(program)
+        }
     }
     return (context, programs)
 }

@@ -177,7 +177,7 @@ final class FunctionCollector {
     }
 
     private func collectInit(_ decl: AST.InitDecl) {
-        guard let symbol = decl.symbol else {
+        guard decl.body != nil, let symbol = decl.symbol else {
             return
         }
         let initReturnType = symbol.functionType?.returnType ?? TrussType.VoidType.INSTANCE

@@ -78,7 +78,9 @@ public final class ModifierChecker: AST.Visitor {
             ]
         )
         checkFunctionContext(functionDecl.modifiers)
-        checkAbstractBody(functionDecl.modifiers, body: functionDecl.body)
+        checkAbstractBody(
+            functionDecl.modifiers, hasBody: functionDecl.body != nil, on: "method"
+        )
         super.visitFunctionDecl(functionDecl, additional: additional)
         return nil
     }
@@ -87,8 +89,12 @@ public final class ModifierChecker: AST.Visitor {
     public override func visitInitDecl(_ initDecl: AST.InitDecl, additional: Any? = nil) -> Any? {
         check(
             initDecl.modifiers, on: "an initializer",
-            allowed: Self.plainAccess + [.Convenience, .Override]
+            allowed: Self.plainAccess + [.Convenience, .Override, .Abstract]
         )
+        checkAbstractBody(
+            initDecl.modifiers, hasBody: initDecl.body != nil, on: "initializer"
+        )
+        checkAbstractInitContext(initDecl)
         for modifier in initDecl.modifiers {
             switch modifier.kind {
             case .Convenience:
@@ -456,11 +462,33 @@ public final class ModifierChecker: AST.Visitor {
         }
     }
 
-    private func checkAbstractBody(_ modifiers: [AST.Modifier], body: AST.FunctionDecl.Body?) {
+    private func checkAbstractBody(
+        _ modifiers: [AST.Modifier], hasBody: Bool, on what: String
+    ) {
         for modifier in modifiers where modifier.kind == .Abstract {
-            if body != nil {
-                context.emitError("'abstract' method cannot have a body", at: modifier.token)
+            if hasBody {
+                context.emitError(
+                    "'abstract' \(what) cannot have a body", at: modifier.token
+                )
             }
+        }
+    }
+
+    private func checkAbstractInitContext(_ initDecl: AST.InitDecl) {
+        let isAbstract = initDecl.body == nil
+            || initDecl.modifiers.contains { $0.kind == .Abstract }
+        guard isAbstract else {
+            return
+        }
+        if let enclosingClass {
+            if !enclosingClass.isAbstract {
+                context.emitError("'abstract' member in non-abstract class", at: initDecl.token)
+            }
+        } else if !(typeStack.last is Symbol.ProtocolSymbol) {
+            context.emitError(
+                "'abstract' initializer can only be declared in a class or protocol",
+                at: initDecl.token
+            )
         }
     }
 

@@ -50,6 +50,17 @@ extension AST {
             old.count == new.count && zip(old, new).allSatisfy { $0 === $1 }
         }
 
+        private func unchanged(_ old: [AST.Statement]?, _ new: [AST.Statement]?) -> Bool {
+            switch (old, new) {
+            case (nil, nil):
+                true
+            case let (old?, new?):
+                unchanged(old, new)
+            case (_?, nil), (nil, _?):
+                false
+            }
+        }
+
         private func rewriteWhereRequirement(
             _ requirement: AST.WhereRequirement
         ) -> AST.WhereRequirement {
@@ -782,7 +793,7 @@ extension AST {
             let genericDecl = initDecl.genericDecl.map { rewrite($0) }
             let parameters = rewriteParameters(initDecl.parameters)
             let throwsClause = rewriteThrowsClause(initDecl.throwsClause)
-            let body = rewriteAll(initDecl.body)
+            let body = initDecl.body.map { rewriteAll($0) }
             if genericDecl === initDecl.genericDecl,
                parametersUnchanged(initDecl.parameters, parameters),
                throwsClauseUnchanged(initDecl.throwsClause, throwsClause),

@@ -238,7 +238,7 @@ extension AST {
                     visit(type, additional: additional)
                 }
             }
-            for statement in initDecl.body {
+            for statement in initDecl.body ?? [] {
                 visit(statement, additional: additional)
             }
             return nil

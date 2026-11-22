@@ -408,13 +408,13 @@ public extension AST {
         public var parameters: [FunctionDecl.Parameter]
         public let asyncToken: Token?
         public let throwsClause: ThrowsClause?
-        public let body: [Statement]
+        public let body: [Statement]?
         public var symbol: Symbol.FunctionSymbol? = nil
         public init(
             _ modifiers: [AST.Modifier], _ attributes: [AST.Attribute], _ token: Token,
             _ optionalToken: Token?, _ genericDecl: GenericDecl?,
             _ parameters: [FunctionDecl.Parameter], _ asyncToken: Token?,
-            _ throwsClause: ThrowsClause?, _ body: [Statement], sourceRange: SourceRange
+            _ throwsClause: ThrowsClause?, _ body: [Statement]?, sourceRange: SourceRange
         ) {
             self.token = token
             self.optionalToken = optionalToken

@@ -127,7 +127,8 @@ public final class Enter: AST.Visitor {
 
     @discardableResult
     public override func visitInitDecl(_ initDecl: AST.InitDecl, additional: Any? = nil) -> Any? {
-        let hasSelf = isMemberImplementation && !containsAbstract(initDecl.modifiers)
+        let isAbstract = initDecl.body == nil || containsAbstract(initDecl.modifiers)
+        let hasSelf = isMemberImplementation && !isAbstract
         nestedLocalsStack.append([])
         let scope = withFunctionBody {
             withScope { scope in
@@ -151,6 +152,7 @@ public final class Enter: AST.Visitor {
             kind: .Initializer
         )
         registerMemberSymbol(symbol, at: initDecl.token, modifiers: initDecl.modifiers)
+        symbol.isAbstract = isAbstract
         initDecl.symbol = symbol
         typeStack.last?.initializers.append(symbol)
         return nil

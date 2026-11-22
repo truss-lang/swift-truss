@@ -727,7 +727,7 @@ public extension AST {
                 text += throwsText(throwsClause)
                 children.append(contentsOf: throwsClauseNodes(throwsClause))
             }
-            children.append(contentsOf: statementNodes(initDecl.body))
+            children.append(contentsOf: statementNodes(initDecl.body ?? []))
             dumpNode(text, children: children)
             return nil
         }

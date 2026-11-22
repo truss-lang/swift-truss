@@ -69,6 +69,9 @@ public final class UnusedDeclarationChecker: AST.Visitor {
     }
 
     public override func visitInitDecl(_ initDecl: AST.InitDecl, additional: Any? = nil) -> Any? {
+        guard initDecl.body != nil else {
+            return nil
+        }
         if let symbol = initDecl.symbol {
             for local in symbol.locals {
                 if !local.name.hasPrefix("_") {

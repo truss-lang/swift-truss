@@ -521,7 +521,9 @@ public final class SourcePrinter: AST.Visitor {
             state.write(" ")
             state.write(throwsClauseText(throwsClause))
         }
-        appendBlock(initDecl.body)
+        if let body = initDecl.body {
+            appendBlock(body)
+        }
         return nil
     }
 
