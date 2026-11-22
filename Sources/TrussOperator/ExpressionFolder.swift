@@ -222,6 +222,13 @@ public final class ExpressionFolder: AST.Rewriter {
                         }
                     } else {
                         let info = findOperator(op.value)
+                        let isPrefix = info?.kinds.contains(where: {
+                            if case .Prefix = $0 {
+                                true
+                            } else {
+                                false
+                            }
+                        }) ?? false
                         let isInfix = info?.kinds.contains(where: {
                             if case .Infix = $0 {
                                 true
@@ -240,8 +247,34 @@ public final class ExpressionFolder: AST.Rewriter {
                             context.emitError("unknown operator '\(op.value)'", at: op)
                             startInfix(op, head: &head, chainOperands: &chainOperands, chainOps: &chainOps)
                             awaitingOperand = true
+                        } else if isInfix, isPostfix {
+                            if fixity(of: op) == .Postfix {
+                                let wrapped = makePostfix(
+                                    chainOperands.last ?? head!, op, in: sequence
+                                )
+                                if chainOps.isEmpty {
+                                    head = wrapped
+                                } else {
+                                    chainOperands[chainOperands.count - 1] = wrapped
+                                }
+                            } else {
+                                startInfix(
+                                    op, head: &head, chainOperands: &chainOperands,
+                                    chainOps: &chainOps
+                                )
+                                awaitingOperand = true
+                            }
                         } else if isInfix {
-                            startInfix(op, head: &head, chainOperands: &chainOperands, chainOps: &chainOps)
+                            if isPrefix, fixity(of: op) == .Prefix {
+                                context.emitError(
+                                    "unary operator '\(op.value)' cannot follow an expression",
+                                    at: op
+                                )
+                            }
+                            startInfix(
+                                op, head: &head, chainOperands: &chainOperands,
+                                chainOps: &chainOps
+                            )
                             awaitingOperand = true
                         } else if isPostfix {
                             let wrapped = makePostfix(chainOperands.last ?? head!, op, in: sequence)
@@ -252,7 +285,10 @@ public final class ExpressionFolder: AST.Rewriter {
                             }
                         } else {
                             context.emitError("operator '\(op.value)' is not infix", at: op)
-                            startInfix(op, head: &head, chainOperands: &chainOperands, chainOps: &chainOps)
+                            startInfix(
+                                op, head: &head, chainOperands: &chainOperands,
+                                chainOps: &chainOps
+                            )
                             awaitingOperand = true
                         }
                     }
@@ -408,7 +444,7 @@ public final class ExpressionFolder: AST.Rewriter {
         let group = group(of: op)
         let binary = AST.Binary(
             left, right, op,
-            isAssignment: group?.assignment ?? false,
+            isAssignment: isAssignmentOperator(op.value) || (group?.assignment ?? false),
             sourceRange: SourceRange(start: left.sourceRange.start, end: right.sourceRange.end)
         )
         if let group {
@@ -471,6 +507,88 @@ public final class ExpressionFolder: AST.Rewriter {
             buffer: sequence.sourceRange.start.buffer, offset: token.pos.pos,
             line: token.pos.line, column: token.pos.col
         )
+    }
+
+    private enum Fixity {
+        case Prefix
+        case Postfix
+        case Infix
+    }
+
+    private static let operatorWhitespace: Set<Character> = [" ", "\r", "\n", "\t"]
+    private static let leftBoundaryCharacters: Set<Character> = ["(", "[", "{", ",", ";", ":"]
+    private static let rightBoundaryCharacters: Set<Character> = [")", "]", "}", ",", ";", ":"]
+    private static let nonAssignmentOperators: Set<String> = [
+        "==", "!=", "<=", ">=", "===", "!==", "~=",
+    ]
+
+    private var sourceCharacterCache: [Id.SourceId: [Character]] = [:]
+
+    private func fixity(of token: Token) -> Fixity {
+        guard let characters = sourceCharacters(for: token) else {
+            return .Infix
+        }
+        let leftBound = isLeftBound(at: token.pos.pos, in: characters)
+        let rightBound = isRightBound(
+            at: token.pos.pos + token.pos.len, in: characters, isLeftBound: leftBound
+        )
+        if leftBound == rightBound {
+            return .Infix
+        }
+        return leftBound ? .Postfix : .Prefix
+    }
+
+    private func sourceCharacters(for token: Token) -> [Character]? {
+        if let cached = sourceCharacterCache[token.id] {
+            return cached
+        }
+        guard let source = context.sourceTable[token.id] else {
+            return nil
+        }
+        let characters = Array(source.content)
+        sourceCharacterCache[token.id] = characters
+        return characters
+    }
+
+    private func isLeftBound(at index: Int, in characters: [Character]) -> Bool {
+        guard index > 0 else {
+            return false
+        }
+        let previous = characters[index - 1]
+        if Self.operatorWhitespace.contains(previous)
+            || Self.leftBoundaryCharacters.contains(previous)
+        {
+            return false
+        }
+        if previous == "/", index >= 2, characters[index - 2] == "*" {
+            return false
+        }
+        return true
+    }
+
+    private func isRightBound(
+        at index: Int, in characters: [Character], isLeftBound: Bool
+    ) -> Bool {
+        guard index < characters.count else {
+            return false
+        }
+        let next = characters[index]
+        if next.isWhitespace || Self.rightBoundaryCharacters.contains(next) {
+            return false
+        }
+        switch next {
+        case "/" where index + 1 < characters.count
+            && (characters[index + 1] == "/" || characters[index + 1] == "*"):
+            return false
+        case ".":
+            return !isLeftBound
+        default:
+            return true
+        }
+    }
+
+    private func isAssignmentOperator(_ name: String) -> Bool {
+        name.hasSuffix("=") && !Self.nonAssignmentOperators.contains(name)
     }
 
     private func isAcyclicPrecedenceGraph() -> Bool {

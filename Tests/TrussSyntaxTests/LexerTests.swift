@@ -879,3 +879,45 @@ func lexBackslashLineContinuationStillWorks() throws {
     #expect(tokens[1].kind == .Operator(.Plus))
     #expect(tokens[2].kind == .IntegerLiteral(2))
 }
+
+@Test
+func lexUnicodeOperators() throws {
+    let tokens = lex("± ⊕ → ≠ ‖")
+    try #require(tokens.count == 5)
+    #expect(tokens.map(\.value) == ["±", "⊕", "→", "≠", "‖"])
+    #expect(tokens.allSatisfy { $0.kind == .Operator(nil) })
+}
+
+@Test
+func lexUnicodeOperatorBetweenOperands() throws {
+    let tokens = lex("a±b")
+    try #require(tokens.count == 3)
+    #expect(tokens[0].kind == .Identifier(nil))
+    #expect(tokens[1].kind == .Operator(nil))
+    #expect(tokens[1].value == "±")
+    #expect(tokens[2].kind == .Identifier(nil))
+}
+
+@Test
+func lexQuestionMarkOperatorRun() throws {
+    let tokens = lex("?? ?= ?!")
+    try #require(tokens.count == 3)
+    #expect(tokens.map(\.value) == ["??", "?=", "?!"])
+    #expect(tokens.allSatisfy { $0.kind == .Operator(nil) })
+}
+
+@Test
+func lexStarAndAmpOperatorRuns() throws {
+    let tokens = lex("** &+ *! &*")
+    try #require(tokens.count == 4)
+    #expect(tokens.map(\.value) == ["**", "&+", "*!", "&*"])
+    #expect(tokens.allSatisfy { $0.kind == .Operator(nil) })
+}
+
+@Test
+func lexAmpOperatorStopsAtIdentifier() throws {
+    let tokens = lex("&x")
+    try #require(tokens.count == 2)
+    #expect(tokens[0].kind == .Operator(.BitAnd))
+    #expect(tokens[1].kind == .Identifier(nil))
+}

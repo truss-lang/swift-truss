@@ -1397,23 +1397,47 @@ public final class SourcePrinter: AST.Visitor {
         }
     }
 
-    private func writePrefixOperand(_ expression: AST.Expression) {
+    private func writePrefixOperand(_ expression: AST.Expression, after operatorValue: String) {
         if expression is AST.Binary {
             writeParenthesized(expression)
         } else if expression is AST.Prefix || expression is AST.Dereference
             || expression is AST.AddressOf
         {
-            state.write(" ")
+            if !canConcatenatePrefixOperator(operatorValue, expression) {
+                state.write(" ")
+            }
             visit(expression)
         } else {
             visit(expression)
         }
     }
 
+    private func canConcatenatePrefixOperator(
+        _ operatorValue: String, _ operand: AST.Expression
+    ) -> Bool {
+        guard let operandOperator = leadingPrefixOperatorValue(of: operand) else {
+            return false
+        }
+        return switch operatorValue {
+        case "*": operandOperator.allSatisfy { $0 == "*" || $0 == "!" }
+        case "&": operandOperator.first == "*" || operandOperator.first == "!"
+        default: false
+        }
+    }
+
+    private func leadingPrefixOperatorValue(of expression: AST.Expression) -> String? {
+        switch expression {
+        case let prefix as AST.Prefix: prefix.operatorToken.value
+        case is AST.Dereference: "*"
+        case is AST.AddressOf: "&"
+        default: nil
+        }
+    }
+
     @discardableResult
     public override func visitPrefix(_ prefixExpression: AST.Prefix, additional: Any? = nil) -> Any? {
         state.write(prefixExpression.operatorToken.value)
-        writePrefixOperand(prefixExpression.expression)
+        writePrefixOperand(prefixExpression.expression, after: prefixExpression.operatorToken.value)
         return nil
     }
 
@@ -1432,7 +1456,7 @@ public final class SourcePrinter: AST.Visitor {
         _ dereference: AST.Dereference, additional: Any? = nil
     ) -> Any? {
         state.write("*")
-        writePrefixOperand(dereference.expression)
+        writePrefixOperand(dereference.expression, after: "*")
         return nil
     }
 
@@ -1441,7 +1465,7 @@ public final class SourcePrinter: AST.Visitor {
         _ addressOf: AST.AddressOf, additional: Any? = nil
     ) -> Any? {
         state.write("&")
-        writePrefixOperand(addressOf.expression)
+        writePrefixOperand(addressOf.expression, after: "&")
         return nil
     }
 

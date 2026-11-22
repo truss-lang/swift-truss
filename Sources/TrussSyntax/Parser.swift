@@ -3605,18 +3605,28 @@ public final class Parser {
                 index += 1
                 lastIsExpression = false
                 justClosedAngle = false
-            case .Operator(.Multiply) where lastIsExpression && isTypeContext:
+            case let .Operator(kind)
+                where lastIsExpression && isTypeContext
+                && (kind == .Multiply || kind == nil && isPointerTypeRun(token)):
+                let star =
+                    if kind == .Multiply {
+                        token
+                    } else {
+                        splitCloser(token, levels: 1)
+                    }
+                if kind == .Multiply {
+                    index += 1
+                }
                 let base = operands.removeLast()
-                index += 1
                 var isNonnull = false
-                var endToken = token
+                var endToken = star
                 if let t = peek, t.kind == .Operator(.Not) {
                     isNonnull = true
                     endToken = t
                     index += 1
                 }
                 let pointer = AST.PointerType(
-                    base, token, isNonnull: isNonnull,
+                    base, star, isNonnull: isNonnull,
                     sourceRange: SourceRange(
                         start: base.sourceRange.start,
                         end: endToken.sourceRange(in: buffer).end
@@ -3626,6 +3636,20 @@ public final class Parser {
                     pointer, excepts: excepts, isTypeContext: isTypeContext, angleBase: angleDepth
                 )
                 operands.append(postfixed)
+                lastIsExpression = true
+                justClosedAngle = false
+            case .Operator(nil)
+                where !lastIsExpression && ops.isEmpty && !isTypeContext
+                && isPrefixOperatorRun(token):
+                guard
+                    let operand = parseUnaryExpression(
+                        excepts, isCondition: isCondition, isTypeContext: isTypeContext,
+                        angleBase: angleDepth
+                    )
+                else {
+                    break _loop
+                }
+                operands.append(operand)
                 lastIsExpression = true
                 justClosedAngle = false
             case .Operator(.Multiply) where !lastIsExpression && ops.isEmpty && !isTypeContext:
@@ -3661,6 +3685,24 @@ public final class Parser {
                         end: token.sourceRange(in: buffer).end
                     )
                 )
+                let postfixed = parsePostfix(
+                    optional, excepts: excepts, isTypeContext: isTypeContext, angleBase: angleDepth
+                )
+                operands.append(postfixed)
+                index += 1
+                lastIsExpression = true
+            case .Operator(nil) where lastIsExpression && isQuestionMarkRun(token)
+                && (isTypeContext || !beginsExpression(peek2)):
+                var optional = operands.removeLast()
+                for _ in 0 ..< token.value.count {
+                    optional = AST.OptionalType(
+                        optional, token,
+                        sourceRange: SourceRange(
+                            start: optional.sourceRange.start,
+                            end: token.sourceRange(in: buffer).end
+                        )
+                    )
+                }
                 let postfixed = parsePostfix(
                     optional, excepts: excepts, isTypeContext: isTypeContext, angleBase: angleDepth
                 )
@@ -4327,6 +4369,38 @@ public final class Parser {
             return nil
         }
         switch token.kind {
+        case .Operator(nil) where isPrefixOperatorRun(token):
+            let marker = splitCloser(token, levels: 1)
+            guard
+                let operand = parseUnaryExpression(
+                    excepts, isCondition: isCondition, isTypeContext: isTypeContext,
+                    angleBase: angleBase
+                )
+            else {
+                emitError(
+                    "expected expression after '\(marker.value)'", at: locationAfter(marker)
+                )
+                return nil
+            }
+            let result: AST.Expression =
+                if marker.value == "*" {
+                    AST.Dereference(
+                        marker, operand,
+                        sourceRange: SourceRange(
+                            start: marker.sourceRange(in: buffer).start,
+                            end: operand.sourceRange.end
+                        )
+                    )
+                } else {
+                    AST.AddressOf(
+                        marker, operand,
+                        sourceRange: SourceRange(
+                            start: marker.sourceRange(in: buffer).start,
+                            end: operand.sourceRange.end
+                        )
+                    )
+                }
+            return appendUnaryPostfix(result, excepts)
         case .Operator(.Multiply):
             index += 1
             guard
@@ -4424,6 +4498,17 @@ public final class Parser {
                         end: t.sourceRange(in: buffer).end
                     )
                 )
+            case .Operator(nil) where isQuestionMarkRun(t) && !beginsExpression(peek2):
+                index += 1
+                for _ in 0 ..< t.value.count {
+                    expression = AST.OptionalType(
+                        expression, t,
+                        sourceRange: SourceRange(
+                            start: expression.sourceRange.start,
+                            end: t.sourceRange(in: buffer).end
+                        )
+                    )
+                }
             case .Operator(.Not):
                 index += 1
                 expression = AST.ForceUnwrap(
@@ -4440,6 +4525,53 @@ public final class Parser {
             }
         }
         return expression
+    }
+
+    private func isPointerTypeRun(_ token: Token) -> Bool {
+        token.value.count > 1 && token.value.first == "*"
+            && token.value.allSatisfy { $0 == "*" || $0 == "!" }
+    }
+
+    private func isPrefixOperatorRun(_ token: Token) -> Bool {
+        guard token.kind == .Operator(nil), token.value.count > 1,
+              let first = token.value.first
+        else {
+            return false
+        }
+        switch first {
+        case "*":
+            return token.value.allSatisfy { $0 == "*" || $0 == "!" }
+        case "&":
+            guard let second = token.value.dropFirst().first else {
+                return false
+            }
+            return second == "*" || second == "!"
+        default:
+            return false
+        }
+    }
+
+    private func isQuestionMarkRun(_ token: Token) -> Bool {
+        token.value.count > 1 && token.value.allSatisfy { $0 == "?" }
+    }
+
+    private func beginsExpression(_ token: Token?) -> Bool {
+        guard let token else {
+            return false
+        }
+        switch token.kind {
+        case .Identifier, .IntegerLiteral, .FloatLiteral, .StringLiteral, .CharLiteral,
+             .BooleanLiteral, .NullLiteral, .NullptrLiteral:
+            return true
+        case .Separator(.OpenParen), .Separator(.OpenBracket), .Separator(.OpenBrace):
+            return true
+        case let .Keyword(kind):
+            return kind != .As && kind != .Is
+        case .Operator:
+            return true
+        default:
+            return false
+        }
     }
 
     private func parseKeyPath(_ backslashToken: Token) -> AST.Expression {

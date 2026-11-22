@@ -1004,3 +1004,17 @@ func foldedSourcePrintsBalancedStandaloneClosures() {
     #expect(braceCount(printed, "{") == braceCount(printed, "}"))
     assertFoldedRoundTrip(source)
 }
+
+@Test
+func foldedSourceConcatenatesPointerOperatorChains() {
+    let source = "func f(p: Builtin.Int32**) {\n"
+        + "    let x = **p\n"
+        + "    let y = &*p\n"
+        + "}\n"
+    let printed = foldedSource(source)
+    #expect(printed.contains("let x = **p"))
+    #expect(printed.contains("let y = &*p"))
+    #expect(!printed.contains("* *p"))
+    #expect(!printed.contains("& *p"))
+    assertFoldedRoundTrip(source)
+}

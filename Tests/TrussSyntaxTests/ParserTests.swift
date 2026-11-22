@@ -9133,3 +9133,58 @@ func parseCloserSplitKeepsComparisonAndGenericControls() throws {
     let composition = try #require(firstExpression("some A & B") as? AST.SomeType)
     #expect(composition.wrappedType is AST.ProtocolCompositionType)
 }
+
+@Test
+func parseUnicodeOperatorDecl() throws {
+    let statements = parseStatements("infix operator ±: P")
+    try #require(statements.count == 1)
+    let op = statements[0] as? AST.OperatorDecl
+    try #require(op != nil)
+    #expect(op!.name.value == "±")
+    #expect((op!.group as? AST.Variable)?.name.value == "P")
+}
+
+@Test
+func parseStaticMemberOperatorFunction() throws {
+    let statements = parseStatements(
+        "struct V { static func <+>(lhs: V, rhs: V) -> V { lhs } }"
+    )
+    try #require(statements.count == 1)
+    let structDecl = statements[0] as? AST.StructDecl
+    try #require(structDecl != nil)
+    let funcDecl = structDecl!.body.first as? AST.FunctionDecl
+    try #require(funcDecl != nil)
+    #expect(funcDecl!.name.value == "<+>")
+    #expect(funcDecl!.modifiers.contains { $0.kind == .Static })
+    #expect(funcDecl!.parameters.map { $0.label?.value } == ["lhs", "rhs"])
+}
+
+@Test
+func parsePointerTypeRunsWithGreedyOperatorLexing() throws {
+    let statements = parseStatements("func f(_ p: Int32**) -> Int32*! { return p }")
+    try #require(statements.count == 1)
+    let funcDecl = statements[0] as? AST.FunctionDecl
+    try #require(funcDecl != nil)
+    let doublePointer = funcDecl!.parameters[0].typeExpression as? AST.PointerType
+    #expect(doublePointer?.isNonnull == false)
+    #expect(doublePointer?.wrappedType is AST.PointerType)
+    let nonnull = funcDecl!.returnTypeExpression as? AST.PointerType
+    #expect(nonnull?.isNonnull == true)
+    #expect((nonnull?.wrappedType as? AST.Variable)?.name.value == "Int32")
+}
+
+@Test
+func parseChainedDereferenceWithGreedyOperatorLexing() throws {
+    let expr = firstExpression("**p")
+    let outer = expr as? AST.Dereference
+    try #require(outer != nil)
+    #expect((outer!.expression as? AST.Dereference) != nil)
+}
+
+@Test
+func parseAddressOfDereferenceWithGreedyOperatorLexing() throws {
+    let expr = firstExpression("&*p")
+    let address = expr as? AST.AddressOf
+    try #require(address != nil)
+    #expect(address!.expression is AST.Dereference)
+}

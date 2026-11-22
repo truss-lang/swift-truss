@@ -27,9 +27,45 @@ let contextualKeywordLookupMap: [String: ContextualKeyword] = {
     return map
 }()
 
-let operatorChars: Set<Character> = [
-    "/", "=", "-", "+", "!", "*", "%", "<", ">", "&", "|", "^", "~", ".",
+private let asciiOperatorHeads: Set<Character> = [
+    "/", "=", "-", "+", "*", "%", "<", ">", "!", "&", "|", "^", "~", ".", "?",
 ]
+
+private func isOperatorHeadScalar(_ scalar: Unicode.Scalar) -> Bool {
+    if scalar.isASCII {
+        return asciiOperatorHeads.contains(Character(scalar))
+    }
+    switch scalar.properties.generalCategory {
+    case .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol,
+         .dashPunctuation, .openPunctuation, .closePunctuation,
+         .initialPunctuation, .finalPunctuation, .otherPunctuation:
+        return true
+    default:
+        return false
+    }
+}
+
+private func isOperatorCombiningScalar(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.properties.generalCategory {
+    case .nonspacingMark, .spacingMark, .enclosingMark:
+        true
+    default:
+        false
+    }
+}
+
+private func isOperatorHead(_ character: Character) -> Bool {
+    guard let first = character.unicodeScalars.first, isOperatorHeadScalar(first) else {
+        return false
+    }
+    return character.unicodeScalars.dropFirst().allSatisfy { isOperatorCombiningScalar($0) }
+}
+
+private func isOperatorContinuation(_ character: Character) -> Bool {
+    character.unicodeScalars.allSatisfy { scalar in
+        isOperatorHeadScalar(scalar) || isOperatorCombiningScalar(scalar)
+    }
+}
 
 let operatorTable: [String: OperatorKind] = [
     ".": .Dot,
@@ -277,6 +313,9 @@ public final class Lexer {
                 pos: makePosition(begin), id: input.id
             )
         default:
+            if isOperatorHead(c) {
+                return parseOperator()
+            }
             let begin = input.currentPosition
             input.incrementPosition()
             return Token(
@@ -848,6 +887,17 @@ public final class Lexer {
                     value: "?:", kind: .Operator(.Elvis),
                     pos: makePosition(begin), id: input.id
                 )
+            } else if isOperatorContinuation(c) {
+                var chars: [Character] = ["?"]
+                while let next = input.peek, isOperatorContinuation(next) {
+                    chars.append(next)
+                    input.incrementPosition()
+                }
+                let value = String(chars)
+                return Token(
+                    value: value, kind: .Operator(operatorTable[value]),
+                    pos: makePosition(begin), id: input.id
+                )
             }
         }
         return Token(
@@ -859,7 +909,11 @@ public final class Lexer {
     private func parseOperator() -> Token {
         let begin = input.currentPosition
         var chars: [Character] = []
-        while let c = input.peek, operatorChars.contains(c) {
+        while let c = input.peek {
+            let allowed = chars.isEmpty ? isOperatorHead(c) : isOperatorContinuation(c)
+            guard allowed else {
+                break
+            }
             if c == "." {
                 if !chars.isEmpty {
                     break
@@ -887,11 +941,6 @@ public final class Lexer {
             }
             chars.append(c)
             input.incrementPosition()
-            if chars == ["*"] || chars == ["&"], let next = input.peek, next != "=",
-               next != "&"
-            {
-                break
-            }
         }
         let value = String(chars)
         let pos = makePosition(begin)

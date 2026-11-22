@@ -790,3 +790,103 @@ func explicitGenericCallStaysGenericApplication() {
     let call = firstBodyExpression(programs[0]) as? AST.Call
     #expect((call?.callee as? AST.GenericApplication) != nil)
 }
+
+@Test
+func unicodeOperatorsFold() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: left } infix operator ±: P "
+            + "infix operator ⊕: P func main() { 1 ± 2 ⊕ 3 }",
+    ])
+    #expect(!context.diagnosticEngine.hasErrors)
+    let root = binary(firstBodyExpression(programs[0]), op: "⊕")
+    let left = binary(root?.left, op: "±")
+    #expect(integer(left?.left, "1"))
+    #expect(integer(left?.right, "2"))
+    #expect(integer(root?.right, "3"))
+}
+
+@Test
+func questionMarkOperatorFolds() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: right } infix operator ??: P "
+            + "func main() { a ?? b }",
+    ])
+    #expect(!context.diagnosticEngine.hasErrors)
+    let root = binary(firstBodyExpression(programs[0]), op: "??")
+    #expect(variable(root?.left, "a"))
+    #expect(variable(root?.right, "b"))
+}
+
+@Test
+func whitespaceSelectsPostfixAndInfix() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: left } infix operator ++: P postfix operator ++\n"
+            + "func main() { a++ ++ b }",
+    ])
+    #expect(!context.diagnosticEngine.hasErrors)
+    let root = binary(firstBodyExpression(programs[0]), op: "++")
+    let postfix = root?.left as? AST.Postfix
+    #expect(postfix?.operatorToken.value == "++")
+    #expect(variable(postfix?.expression, "a"))
+    #expect(variable(root?.right, "b"))
+}
+
+@Test
+func postfixWithoutLeftSpaceBindsToOperand() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: left } infix operator +: P postfix operator ++\n"
+            + "func main() { a++ + b }",
+    ])
+    #expect(!context.diagnosticEngine.hasErrors)
+    let root = binary(firstBodyExpression(programs[0]), op: "+")
+    let postfix = root?.left as? AST.Postfix
+    #expect(postfix?.operatorToken.value == "++")
+    #expect(variable(root?.right, "b"))
+}
+
+@Test
+func prefixOperatorAfterOperandReportsError() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: left } prefix operator - infix operator -: P\n"
+            + "func main() { a -b }",
+    ])
+    #expect(context.diagnosticEngine.hasErrors)
+    #expect(messages(context).contains("unary operator '-' cannot follow an expression"))
+    #expect(binary(firstBodyExpression(programs[0]), op: "-") != nil)
+}
+
+@Test
+func equalsSuffixOperatorIsAssignment() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: right } infix operator <-=: P "
+            + "func main() { a <-= b }",
+    ])
+    #expect(!context.diagnosticEngine.hasErrors)
+    let root = binary(firstBodyExpression(programs[0]), op: "<-=")
+    #expect(root?.isAssignment == true)
+}
+
+@Test
+func comparisonOperatorIsNotAssignment() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: left } infix operator <=: P "
+            + "func main() { a <= b }",
+    ])
+    #expect(!context.diagnosticEngine.hasErrors)
+    let root = binary(firstBodyExpression(programs[0]), op: "<=")
+    #expect(root?.isAssignment == false)
+}
+
+@Test
+func starAndAmpPrefixedOperatorsFold() {
+    let (context, _, programs) = runFolded([
+        "precedencegroup P { associativity: right } infix operator **: P "
+            + "infix operator &+: P func main() { 2 ** 3 &+ 4 }",
+    ])
+    #expect(!context.diagnosticEngine.hasErrors)
+    let root = binary(firstBodyExpression(programs[0]), op: "**")
+    #expect(integer(root?.left, "2"))
+    let right = binary(root?.right, op: "&+")
+    #expect(integer(right?.left, "3"))
+    #expect(integer(right?.right, "4"))
+}
