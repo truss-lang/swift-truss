@@ -534,7 +534,7 @@ public extension AST {
     final class VariableDecl: Decl {
         public let token: Token
         public let asyncToken: Token?
-        public let internalToken: Token?
+        public let ivarToken: Token?
         public let name: Token
         public let typeExpression: Expression?
         public let initializer: Expression?
@@ -542,13 +542,13 @@ public extension AST {
         public var symbol: Symbol.VariableSymbol? = nil
         public init(
             _ modifiers: [AST.Modifier], _ attributes: [AST.Attribute], _ token: Token,
-            _ asyncToken: Token?, _ internalToken: Token?, _ name: Token,
+            _ asyncToken: Token?, _ ivarToken: Token?, _ name: Token,
             _ typeExpression: Expression?, _ initializer: Expression?, _ accessors: [Accessor],
             sourceRange: SourceRange
         ) {
             self.token = token
             self.asyncToken = asyncToken
-            self.internalToken = internalToken
+            self.ivarToken = ivarToken
             self.name = name
             self.typeExpression = typeExpression
             self.initializer = initializer

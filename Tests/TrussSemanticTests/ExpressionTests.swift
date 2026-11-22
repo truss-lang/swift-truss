@@ -90,6 +90,45 @@ func compoundLookingOperatorWithoutAssignmentGroupOnLetIsAllowed() {
 }
 
 @Test
+func assignToIVarIsError() {
+    let (context, _) = runFullChecks(
+        [
+            assignmentPrelude +
+                "struct S {\n    init() {}\n}\nfunc f() {\n    ivar x: S\n    x = S()\n}",
+        ]
+    )
+    let messages = context.diagnosticEngine.diagnostics.map(\.message)
+    #expect(messages.contains("cannot assign to immutable variable 'x'"))
+}
+
+@Test
+func assignToIVarMemberIsAllowed() {
+    let (context, _) = runFullChecks(
+        [
+            assignmentPrelude +
+                "struct T {\n    init() {}\n}\nstruct S {\n    var t: T\n}\nfunc f() {\n    ivar s: S\n    s.t = T()\n}",
+        ]
+    )
+    let messages = context.diagnosticEngine.diagnostics.map(\.message)
+    #expect(!messages.contains(where: { $0.contains("cannot assign") }))
+}
+
+@Test
+func assignToLetMemberIsError() {
+    let (context, _) = runFullChecks(
+        [
+            assignmentPrelude +
+                "struct T {\n    init() {}\n}\nstruct S {\n    var t: T\n}\nfunc f() {\n    let s: S\n    s.t = T()\n}",
+        ]
+    )
+    let messages = context.diagnosticEngine.diagnostics.map(\.message)
+    #expect(
+        messages.contains("cannot assign to property 't' on immutable value 's'"),
+        "got: \(messages)"
+    )
+}
+
+@Test
 func matchNotExhaustiveIsError() {
     let (context, _) = runFullChecks(
         ["enum E {\n    case A\n    case B\n}\nfunc f(e: E) {\n    match e {\n    .A => { }\n    }\n}"]

@@ -420,6 +420,21 @@ public final class AccessChecker: AST.Visitor {
         }
     }
 
+    private func rootVariable(of expression: AST.Expression) -> Symbol.VariableSymbol? {
+        switch expression {
+        case let variable as AST.Variable:
+            variable.symbol as? Symbol.VariableSymbol
+        case let member as AST.MemberAccess:
+            rootVariable(of: member.object)
+        case let subscriptExpression as AST.Subscript:
+            rootVariable(of: subscriptExpression.base)
+        case let parenthetical as AST.Parenthetical:
+            rootVariable(of: parenthetical.inner)
+        default:
+            nil
+        }
+    }
+
     private func checkWriteAccess(of target: AST.Expression) {
         switch target {
         case let variable as AST.Variable:
@@ -428,7 +443,12 @@ public final class AccessChecker: AST.Visitor {
                 checkSetter(of: symbol, at: variable.name)
             }
         case let member as AST.MemberAccess:
-            if let symbol = member.symbol ?? memberSymbol(of: member) {
+            if let root = rootVariable(of: member), !root.hasMutableContents {
+                context.emitError(
+                    "cannot assign to property '\(member.member.value)' on immutable value '\(root.name)'",
+                    at: member.member
+                )
+            } else if let symbol = member.symbol ?? memberSymbol(of: member) {
                 let isSelfMemberInInit = initDepth > 0 && member.object is AST.SelfExpression
                 if !isSelfMemberInInit {
                     checkMutable(of: symbol, at: member.member)
@@ -436,8 +456,13 @@ public final class AccessChecker: AST.Visitor {
                 checkSetter(of: symbol, at: member.member)
             }
         case let subscriptExpression as AST.Subscript:
-            if let base = subscriptExpression.base as? AST.Variable,
-               let symbol = base.symbol as? Symbol.VariableSymbol, !symbol.isMutable
+            if let root = rootVariable(of: subscriptExpression), !root.hasMutableContents {
+                context.emitError(
+                    "cannot assign to subscript on immutable value '\(root.name)'",
+                    at: subscriptExpression.sourceRange
+                )
+            } else if let base = subscriptExpression.base as? AST.Variable,
+                      let symbol = base.symbol as? Symbol.VariableSymbol, !symbol.isMutable
             {
                 context.emitError(
                     "cannot assign to immutable variable '\(symbol.name)'",

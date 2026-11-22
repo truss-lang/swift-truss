@@ -219,7 +219,8 @@ public final class TrussPackageEncoder {
             }
         case let .Variable(v):
             w.u8(InterfaceValueDeclCode.Variable.rawValue)
-            w.string(v.name); w.bool(v.isMutable); w.u8(v.kind.rawValue)
+            w.string(v.name); w.bool(v.isMutable); w.bool(v.hasMutableContents)
+            w.u8(v.kind.rawValue)
             w.bool(v.type != nil); if let t = v.type {
                 encodeRef(t, w)
             }

@@ -203,10 +203,11 @@ public final class Parser {
                 case .Func: statement = parseFunctionDecl(modifiers, attributes)
                 case .Let: statement = parseVariableDecl(modifiers, attributes)
                 case .Var: statement = parseVariableDecl(modifiers, attributes)
+                case .IVar: statement = parseVariableDecl(modifiers, attributes)
                 case .Async:
                     let asyncToken = next!
                     if let t = peek, case let .Keyword(kind) = t.kind,
-                       kind == .Let || kind == .Var
+                       kind == .Let || kind == .Var || kind == .IVar
                     {
                         statement = parseVariableDecl(modifiers, attributes, asyncToken: asyncToken)
                     } else {
@@ -280,7 +281,7 @@ public final class Parser {
                 switch kind {
                 case .TypeAlias, .Module, .PrecedenceGroup, .Infix, .Prefix, .Postfix,
                      .Operator, .Struct, .Class, .Enum, .ProtocolKw, .Actor, .Extension,
-                     .Func, .Let, .Var, .Async, .Extern, .Theorem, .Lemma, .Axiom:
+                     .Func, .Let, .Var, .IVar, .Async, .Extern, .Theorem, .Lemma, .Axiom:
                     true
                 default:
                     false
@@ -318,10 +319,11 @@ public final class Parser {
             case .Func: return parseFunctionDecl(modifiers, attributes)
             case .Let: return parseVariableDecl(modifiers, attributes)
             case .Var: return parseVariableDecl(modifiers, attributes)
+            case .IVar: return parseVariableDecl(modifiers, attributes)
             case .Async:
                 let asyncToken = next!
                 if let t = peek, case let .Keyword(kind) = t.kind,
-                   kind == .Let || kind == .Var
+                   kind == .Let || kind == .Var || kind == .IVar
                 {
                     return parseVariableDecl(modifiers, attributes, asyncToken: asyncToken)
                 }
@@ -878,6 +880,7 @@ public final class Parser {
                     switch t3.kind {
                     case .Keyword(.Let): parseVariableDecl(modifiers, attributes) as? AST.Decl
                     case .Keyword(.Var): parseVariableDecl(modifiers, attributes) as? AST.Decl
+                    case .Keyword(.IVar): parseVariableDecl(modifiers, attributes) as? AST.Decl
                     case .Keyword(.Func): parseFunctionDecl(modifiers, attributes) as? AST.Decl
                     default: nil
                     }
@@ -2167,10 +2170,11 @@ public final class Parser {
             case .AssociatedType: return parseAssociatedTypeDecl(modifiers, attributes)
             case .Let: return parseVariableDecl(modifiers, attributes)
             case .Var: return parseVariableDecl(modifiers, attributes)
+            case .IVar: return parseVariableDecl(modifiers, attributes)
             case .Async:
                 let asyncToken = next!
                 if let t = peek, case let .Keyword(kind) = t.kind,
-                   kind == .Let || kind == .Var
+                   kind == .Let || kind == .Var || kind == .IVar
                 {
                     return parseVariableDecl(modifiers, attributes, asyncToken: asyncToken)
                 }
@@ -2359,7 +2363,7 @@ public final class Parser {
             switch token.kind {
             case let .Keyword(kind):
                 switch kind {
-                case .Func, .Let, .Var, .Async, .Extern:
+                case .Func, .Let, .Var, .IVar, .Async, .Extern:
                     break
                 case .Return, .Throw, .While, .Loop, .Repeat, .Guard, .For, .Defer, .Asm,
                      .Break, .Continue, .Goto:
@@ -2384,10 +2388,11 @@ public final class Parser {
                 return parseFunctionDecl(modifiers, attributes)
             case .Let: return parseVariableDecl(modifiers, attributes, inFunctionContext: true)
             case .Var: return parseVariableDecl(modifiers, attributes, inFunctionContext: true)
+            case .IVar: return parseVariableDecl(modifiers, attributes, inFunctionContext: true)
             case .Async:
                 let asyncToken = next!
                 if let t = peek, case let .Keyword(kind) = t.kind,
-                   kind == .Let || kind == .Var
+                   kind == .Let || kind == .Var || kind == .IVar
                 {
                     return parseVariableDecl(
                         modifiers, attributes, inFunctionContext: true, asyncToken: asyncToken
@@ -2697,16 +2702,7 @@ public final class Parser {
         -> AST.Statement
     {
         let token = next!
-        let internalToken: Token?
-        if token.kind == .Keyword(.Var), peek?.kind == .Separator(.OpenParen),
-           peek2?.kind == .Keyword(.Internal),
-           peek3?.kind == .Separator(.CloseParen)
-        {
-            internalToken = peek2
-            index += 3
-        } else {
-            internalToken = nil
-        }
+        let ivarToken: Token? = token.kind == .Keyword(.IVar) ? token : nil
         guard let name = next else {
             emitError("expected variable name", at: endOfFile)
             return errorStatement(from: token, to: endOfFile)
@@ -2797,7 +2793,7 @@ public final class Parser {
             accessors = []
         }
         return AST.VariableDecl(
-            modifiers, attributes, token, asyncToken, internalToken, name, typeExpression,
+            modifiers, attributes, token, asyncToken, ivarToken, name, typeExpression,
             initializer, accessors, sourceRange: SourceRange(from: token, to: last!, in: buffer)
         )
     }

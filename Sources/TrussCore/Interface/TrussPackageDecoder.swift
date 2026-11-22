@@ -261,6 +261,7 @@ public struct TrussPackageDecoder {
         case .Variable:
             let name = try reader.string()
             let isMutable = try reader.bool()
+            let hasMutableContents = try reader.bool()
             guard let kind = try InterfaceVariableKind(rawValue: reader.u8()) else {
                 throw TrussPackageCodecError.Truncated
             }
@@ -275,7 +276,8 @@ public struct TrussPackageDecoder {
                 accessors.append(accessor)
             }
             return .Variable(InterfaceVariable(
-                name: name, isMutable: isMutable, kind: kind, type: t, accessors: accessors
+                name: name, isMutable: isMutable, hasMutableContents: hasMutableContents,
+                kind: kind, type: t, accessors: accessors
             ))
         }
     }

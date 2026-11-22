@@ -140,6 +140,7 @@ public struct InterfaceLoader {
             symbol.packageId = package.id
             symbol.type = x.type.map(makeTypeRef)
             symbol.isMutable = x.isMutable
+            symbol.hasMutableContents = x.hasMutableContents
             symbol.memberOf = owner?.id
             context.register(symbol: symbol)
             loadAccessors(x, property: symbol, owner: owner)

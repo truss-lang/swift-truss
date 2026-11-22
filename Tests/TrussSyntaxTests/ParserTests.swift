@@ -112,6 +112,31 @@ func parseVarWithoutInitializer() throws {
 }
 
 @Test
+func parseIVarWithoutInitializer() throws {
+    let statements = parseStatements("ivar y")
+    try #require(statements.count == 1)
+    let decl = statements[0] as? AST.VariableDecl
+    try #require(decl != nil)
+    #expect(decl!.token.kind == .Keyword(.IVar))
+    #expect(decl!.ivarToken != nil)
+    #expect(decl!.name.value == "y")
+    #expect(decl!.typeExpression == nil)
+    #expect(decl!.initializer == nil)
+}
+
+@Test
+func parseIVarWithModifier() throws {
+    let statements = parseStatements("public ivar y: Int = 1")
+    let decl = statements[0] as? AST.VariableDecl
+    try #require(decl != nil)
+    #expect(decl!.token.kind == .Keyword(.IVar))
+    #expect(decl!.ivarToken != nil)
+    #expect(modifierKind(decl!.modifiers[0].kind, equals: .Public(setter: false)))
+    #expect(decl!.name.value == "y")
+    #expect(decl!.initializer != nil)
+}
+
+@Test
 func parseLetWithInitializer() throws {
     let statements = parseStatements("let x = 42")
     try #require(statements.count == 1)

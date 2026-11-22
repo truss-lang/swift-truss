@@ -926,7 +926,7 @@ extension AST {
             }
             let newVariableDecl = AST.VariableDecl(
                 variableDecl.modifiers, variableDecl.attributes, variableDecl.token,
-                variableDecl.asyncToken, variableDecl.internalToken, variableDecl.name,
+                variableDecl.asyncToken, variableDecl.ivarToken, variableDecl.name,
                 typeExpression, initializer, accessors, sourceRange: variableDecl.sourceRange
             )
             return newVariableDecl

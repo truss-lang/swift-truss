@@ -61,6 +61,7 @@ public enum KeywordKind: CaseIterable, Sendable {
     case Return
     case Let
     case Var
+    case IVar
     case Guard
     case Where
     case If
@@ -140,6 +141,7 @@ public enum KeywordKind: CaseIterable, Sendable {
         case .Return: "return"
         case .Let: "let"
         case .Var: "var"
+        case .IVar: "ivar"
         case .Guard: "guard"
         case .Where: "where"
         case .If: "if"

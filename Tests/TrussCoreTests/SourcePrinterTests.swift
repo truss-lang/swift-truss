@@ -321,6 +321,7 @@ func roundTripDecls() {
         "actor A {\n}",
         "public func f() {\n}",
         "final class C {\n}",
+        "ivar x: Int = 1",
     ] {
         assertRoundTrip(source)
     }

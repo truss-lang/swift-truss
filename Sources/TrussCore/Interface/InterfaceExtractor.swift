@@ -113,7 +113,8 @@ public struct InterfaceExtractor {
             ))
         case let v as Symbol.VariableSymbol:
             return .Variable(InterfaceVariable(
-                name: v.name, isMutable: v.isMutable, kind: variableKind(v.kind),
+                name: v.name, isMutable: v.isMutable,
+                hasMutableContents: v.hasMutableContents, kind: variableKind(v.kind),
                 type: v.type.map(typeRef), accessors: accessorKinds(v)
             ))
         default:

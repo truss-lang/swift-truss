@@ -189,6 +189,8 @@ public final class ModifierChecker: AST.Visitor {
         )
         let isVar = if case .Keyword(.Var) = variableDecl.token.kind {
             true
+        } else if case .Keyword(.IVar) = variableDecl.token.kind {
+            true
         } else {
             false
         }

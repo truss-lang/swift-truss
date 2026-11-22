@@ -257,8 +257,14 @@ public final class Enter: AST.Visitor {
             kind: kind, id: context.nextSymbolId, name: variableDecl.name.value
         )
         AccessExtractor.apply(to: symbol, modifiers: variableDecl.modifiers, context: context)
-        if case .Keyword(.Let) = variableDecl.token.kind {
+        switch variableDecl.token.kind {
+        case .Keyword(.Let):
             symbol.isMutable = false
+            symbol.hasMutableContents = false
+        case .Keyword(.IVar):
+            symbol.isMutable = false
+        default:
+            break
         }
         symbol.isAbstract = containsAbstract(variableDecl.modifiers)
         symbol.isFinal = variableDecl.modifiers.contains { if case .Final = $0.kind {

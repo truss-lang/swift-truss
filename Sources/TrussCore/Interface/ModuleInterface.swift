@@ -178,15 +178,18 @@ public struct InterfaceFunction: Equatable, Hashable {
 public struct InterfaceVariable: Equatable, Hashable {
     public var name: String
     public var isMutable: Bool
+    public var hasMutableContents: Bool
     public var kind: InterfaceVariableKind
     public var type: InterfaceTypeRef?
     public var accessors: [InterfaceAccessorKind]
     public init(
-        name: String, isMutable: Bool = true, kind: InterfaceVariableKind = .Global,
+        name: String, isMutable: Bool = true, hasMutableContents: Bool = true,
+        kind: InterfaceVariableKind = .Global,
         type: InterfaceTypeRef? = nil, accessors: [InterfaceAccessorKind] = []
     ) {
         self.name = name
         self.isMutable = isMutable
+        self.hasMutableContents = hasMutableContents
         self.kind = kind
         self.type = type
         self.accessors = accessors

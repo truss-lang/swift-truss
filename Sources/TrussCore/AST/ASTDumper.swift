@@ -808,8 +808,8 @@ public extension AST {
             if variableDecl.asyncToken != nil {
                 text += " async"
             }
-            if variableDecl.internalToken != nil {
-                text += " [internal]"
+            if variableDecl.ivarToken != nil {
+                text += " [ivar]"
             }
             text += symText(variableDecl.symbol)
             var children: [() -> Void] = []

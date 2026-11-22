@@ -594,9 +594,6 @@ public final class SourcePrinter: AST.Visitor {
             state.write("async ")
         }
         state.write(variableDecl.token.value)
-        if let internalToken = variableDecl.internalToken {
-            state.write("(" + internalToken.value + ")")
-        }
         state.write(" " + variableDecl.name.value)
         if let typeExpression = variableDecl.typeExpression {
             state.write(": ")
