@@ -852,6 +852,7 @@ public extension AST {
         public init(
             _ operatorToken: Token, _ expression: Expression, sourceRange: SourceRange
         ) {
+            expression.isLeftValue = true
             self.operatorToken = operatorToken
             self.expression = expression
             super.init(sourceRange)

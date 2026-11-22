@@ -5,21 +5,25 @@ public enum TrussType {
     public class TrussType {
         @abstractInit
         public init() {}
+        public var text: String { "unknown" }
     }
 
     public final class VoidType: TrussType, @unchecked Sendable {
         public static let INSTANCE = VoidType()
         private override init() {}
+        public override var text: String { "Void" }
     }
 
     public final class NeverType: TrussType, @unchecked Sendable {
         public static let INSTANCE = NeverType()
         private override init() {}
+        public override var text: String { "Never" }
     }
 
     public final class ErrorType: TrussType, @unchecked Sendable {
         public static let INSTANCE = ErrorType()
         private override init() {}
+        public override var text: String { "ErrorType" }
     }
 
     @abstractClass
@@ -39,6 +43,8 @@ public enum TrussType {
         public init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
         }
+
+        public override var text: String { "StructType(\"\(name)\")" }
     }
 
     public final class ClassType: NominalType {
@@ -47,6 +53,8 @@ public enum TrussType {
         public init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
         }
+
+        public override var text: String { "ClassType(\"\(name)\")" }
     }
 
     public final class EnumType: NominalType {
@@ -54,6 +62,8 @@ public enum TrussType {
         public init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
         }
+
+        public override var text: String { "EnumType(\"\(name)\")" }
     }
 
     public final class ProtocolType: NominalType {
@@ -61,6 +71,8 @@ public enum TrussType {
         public init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
         }
+
+        public override var text: String { "ProtocolType(\"\(name)\")" }
     }
 
     public final class ActorType: NominalType {
@@ -68,6 +80,8 @@ public enum TrussType {
         public init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
         }
+
+        public override var text: String { "ActorType(\"\(name)\")" }
     }
 
     public final class PointerType: TrussType {
@@ -77,6 +91,8 @@ public enum TrussType {
             self.pointee = pointee
             self.isNonnull = isNonnull
         }
+
+        public override var text: String { "PointerType(pointee: \(pointee.text), isNonnull: \(isNonnull))" }
     }
 
     public final class TupleType: TrussType {
@@ -188,6 +204,10 @@ public enum TrussType {
             self.id = id
             self.name = name
         }
+
+        public override var text: String {
+            "TypeVariableType(id: \(id.id)" + (name.map { ", name: \($0)" } ?? "") + ")"
+        }
     }
 
     public final class ForallType: TrussType {
@@ -213,6 +233,8 @@ public enum TrussType {
         public init(_ name: String) {
             self.name = name
         }
+
+        public override var text: String { "BuiltinType(\"\(name)\")" }
     }
 
     public final class CallType: TrussType {

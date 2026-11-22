@@ -9,10 +9,12 @@ public final class TypeChecker: AST.Visitor {
 
     public var state: State = .CollectingTypealias
     private let context: Context
+    private var stdTypeCache: [String: TrussType.TrussType] = [:]
     private var typealiasDecls: [Id.SymbolId: AST.TypeAliasDecl] = [:]
     private var resolvingTypealiases: Set<Id.SymbolId> = []
     private var functionReturnTypes: [TrussType.TrussType] = []
     private var scopeStack: [Scope] = []
+    private var nextTypeVariableId: UInt64 = 0
 
     public init(context: Context) {
         self.context = context
@@ -66,7 +68,7 @@ public final class TypeChecker: AST.Visitor {
                 }
             case let .Expression(expression):
                 if returnType is TrussType.VoidType {
-                    infer(expression)
+                    solve(expression)
                 } else {
                     check(expression, returnType)
                 }
@@ -88,11 +90,13 @@ public final class TypeChecker: AST.Visitor {
             let ty = evaluate(typeExpression)
             symbol.type = ty
             if let initializer = variableDecl.initializer {
-                check(initializer, ty)
+                let freshTy = freshTypeVariable()
+                initializer.ty = freshTy
+                solve(initializer, constraints: [.ConvertibleTo(freshTy, ty)])
             }
         } else if let initializer = variableDecl.initializer {
-            let ty = infer(initializer)
-            symbol.type = ty
+            solve(initializer)
+            symbol.type = initializer.ty
         } else {
             // TODO: emit error
         }
@@ -105,10 +109,159 @@ public final class TypeChecker: AST.Visitor {
             if let expected = functionReturnTypes.last {
                 check(value, expected)
             } else {
-                infer(value)
+                solve(value)
             }
         }
         return nil
+    }
+
+    @discardableResult
+    public override func visitWhile(_ whileStatement: AST.While, additional: Any? = nil) -> Any? {
+        check(whileStatement.condition, stdType("Bool")!)
+        for statement in whileStatement.body {
+            visit(statement, additional: additional)
+        }
+        return nil
+    }
+
+    @discardableResult
+    public override func visitRepeatWhile(_ repeatWhile: AST.RepeatWhile, additional: Any? = nil) -> Any? {
+        for statement in repeatWhile.body {
+            visit(statement, additional: additional)
+        }
+        check(repeatWhile.condition, stdType("Bool")!)
+        return nil
+    }
+
+    @discardableResult
+    public override func visitExpressionStatement(
+        _ expressionStatement: AST.ExpressionStatement,
+        additional: Any? = nil
+    ) -> Any? {
+        solve(expressionStatement.expression)
+        return nil
+    }
+
+    private func solve(_ expression: AST.Expression, constraints: [Constraint]? = nil) {
+        var constraints: [Constraint] = constraints ?? []
+        generateConstraints(expression, &constraints)
+        print(constraints)
+        solveConstraints(constraints)
+    }
+
+    private func generateConstraints(_ expression: AST.Expression, _ constraints: inout [Constraint]) {
+        let ty = expression.ty ?? {
+            let t = freshTypeVariable()
+            expression.ty = t
+            return t
+        }()
+        switch expression {
+        case is AST.IntegerLiteral:
+            constraints.append(.ConformsTo(ty, stdType("ExpressibleByIntegerLiteral")!))
+        case is AST.FloatLiteral:
+            constraints.append(.ConformsTo(ty, stdType("ExpressibleByFloatLiteral")!))
+        case is AST.CharLiteral:
+            constraints.append(.ConformsTo(ty, stdType("ExpressibleByCharLiteral")!))
+        case is AST.BoolLiteral:
+            constraints.append(.ConformsTo(ty, stdType("ExpressibleByBoolLiteral")!))
+        case is AST.NullLiteral:
+            constraints.append(.ConformsTo(ty, stdType("ExpressibleByNullLiteral")!))
+        case is AST.NullptrLiteral:
+            constraints.append(.ConformsTo(ty, stdType("ExpressibleByNullptrLiteral")!))
+        case is AST.VoidLiteral:
+            constraints.append(.ConformsTo(ty, stdType("ExpressibleByVoidLiteral")!))
+        case let parenthetical as AST.Parenthetical:
+            parenthetical.ty = ty
+            generateConstraints(parenthetical.inner, &constraints)
+        case let ifExpr as AST.If:
+            constrain(ifExpr.condition, to: stdType("Bool")!, &constraints)
+            if let elseKind = ifExpr.elseKind {
+                generateConstraints(for: ifExpr.then, ty, &constraints)
+                switch elseKind {
+                case let .Block(statements):
+                    generateConstraints(for: statements, ty, &constraints)
+                case let .If(innerIf):
+                    constrain(innerIf, to: ty, &constraints)
+                    generateConstraints(innerIf, &constraints)
+                }
+            } else {
+                for statement in ifExpr.then {
+                    visit(statement)
+                }
+            }
+        case let selfExpression as AST.SelfExpression:
+            constraints.append(.Equals(ty, selfExpression.symbol!.type!))
+        case let superExpression as AST.SuperExpression:
+            if let classType = superExpression.symbol?.type as? TrussType.ClassType,
+               let superclass = classType.superclass
+            {
+                constraints.append(.Equals(ty, superclass))
+            } else {
+                // TODO: emit error
+            }
+        case let dereference as AST.Dereference:
+            dereference.expression.ty = TrussType.PointerType(ty)
+            generateConstraints(dereference.expression, &constraints)
+        case let addressOf as AST.AddressOf:
+            let freshTy = freshTypeVariable()
+            addressOf.expression.ty = freshTy
+            generateConstraints(addressOf.expression, &constraints)
+            constraints.append(.Equals(ty, TrussType.PointerType(freshTy, isNonnull: true)))
+        case let sizeofExpression as AST.SizeofExpression:
+            let type = evaluate(sizeofExpression.type)
+            sizeofExpression.typeType = type
+            if type is TrussType.ProtocolType {
+                context.emitError(
+                    "cannot determine size of protocol type '\(type.text)'",
+                    at: sizeofExpression.token
+                )
+            }
+            constraints.append(.Equals(ty, stdType("UInt64")!))
+        default:
+            break
+        }
+    }
+
+    private func generateConstraints(
+        for statements: [AST.Statement],
+        _ ty: TrussType.TrussType,
+        _ constraints: inout [Constraint]
+    ) {
+        for i in 0 ..< (statements.count - 1) {
+            visit(statements[i])
+        }
+        if let last = statements.last {
+            if let expressionStatement = last as? AST.ExpressionStatement {
+                constrain(expressionStatement.expression, to: ty, &constraints)
+                generateConstraints(expressionStatement.expression, &constraints)
+            } else {
+                visit(last)
+            }
+        }
+    }
+
+    private func solveConstraints(_ constraints: [Constraint]) -> Bool {
+        // TODO:
+        false
+    }
+
+    private func constrain(
+        _ expression: AST.Expression,
+        to expected: TrussType.TrussType,
+        _ constraints: inout [Constraint]
+    ) {
+        let ty = expression.ty ?? {
+            let t = freshTypeVariable()
+            expression.ty = t
+            return t
+        }()
+        constraints.append(.ConvertibleTo(ty, expected))
+    }
+
+    private func freshTypeVariable(_ name: String? = nil) -> TrussType.TypeVariableType {
+        let variable = TrussType.TypeVariableType(Id.TypeVariableId(nextTypeVariableId), name)
+        nextTypeVariableId += 1
+        return variable
     }
 
     private func evaluateParameterTypes(
@@ -212,29 +365,9 @@ public final class TypeChecker: AST.Visitor {
     }
 
     private func check(_ expression: AST.Expression, _ expected: TrussType.TrussType) {
-        switch expression {
-        case let parenthetical as AST.Parenthetical:
-            check(parenthetical.inner, expected)
-            parenthetical.ty = parenthetical.inner.ty
-        case is AST.IntegerLiteral:
-            if let kind = builtinPrimitiveKind(of: expected),
-               kind == .Signed || kind == .Unsigned || kind == .Float
-            {
-                expression.ty = expected
-            }
-        case is AST.FloatLiteral:
-            if let kind = builtinPrimitiveKind(of: expected), kind == .Float {
-                expression.ty = expected
-            }
-        default:
-            // TODO:
-            fatalError()
-        }
-    }
-
-    @discardableResult
-    private func infer(_ expression: AST.Expression) -> TrussType.TrussType {
-        fatalError()
+        let freshTy = freshTypeVariable()
+        expression.ty = freshTy
+        solve(expression, constraints: [.ConvertibleTo(freshTy, expected)])
     }
 
     private func builtinPrimitiveKind(of type: TrussType.TrussType) -> TIRType.PrimitiveKind? {
@@ -266,6 +399,31 @@ public final class TypeChecker: AST.Visitor {
             throwsTypes: (throwsClause?.types ?? []).map(evaluate),
             returnType: returnType
         )
+    }
+
+    private func stdType(_ name: String) -> TrussType.TrussType? {
+        if let cached = stdTypeCache[name] {
+            cached
+        } else if let package = context.name2Package["Truss"],
+                  let symbol = package.scope.types[name]
+        {
+            evaluateSymbol(symbol)
+        } else if let package = context.name2Package[Builtin.packageName],
+                  let symbol = package.scope.types[name]
+        {
+            evaluateSymbol(symbol)
+        } else {
+            nil
+        }
+    }
+
+    private func symbolType(of symbol: Symbol.Symbol) -> TrussType.TrussType {
+        switch symbol {
+        case let variable as Symbol.VariableSymbol:
+            variable.type!
+        default:
+            TrussType.ErrorType.INSTANCE
+        }
     }
 
     private func withScope(_ scope: Scope?, _ body: () -> Void) {
@@ -308,5 +466,22 @@ public final class TypeChecker: AST.Visitor {
             return resolvedFunctionSymbols(of: generic.base)
         }
         return []
+    }
+}
+
+public enum Constraint: CustomStringConvertible {
+    case Equals(TrussType.TrussType, TrussType.TrussType)
+    case ConvertibleTo(TrussType.TrussType, TrussType.TrussType)
+    case ConformsTo(TrussType.TrussType, TrussType.TrussType)
+
+    public var description: String {
+        switch self {
+        case let .Equals(t1, t2):
+            ".Equals(\(t1.text), \(t2.text))"
+        case let .ConvertibleTo(t1, t2):
+            ".ConvertibleTo(\(t1.text), \(t2.text))"
+        case let .ConformsTo(t1, t2):
+            ".ConformsTo(\(t1.text), \(t2.text))"
+        }
     }
 }

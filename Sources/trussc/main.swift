@@ -11,6 +11,37 @@ enum TrussStd {
         case None
         case Some(T)
     }
+    public class Reflection {
+
+    }
+    public typealias Bool = Builtin.Bool
+    public typealias Int8 = Builtin.Int8
+    public typealias Int16 = Builtin.Int16
+    public typealias Int32 = Builtin.Int32
+    public typealias Int64 = Builtin.Int64
+    public protocol ExpressibleByIntegerLiteral {
+        associatedtype LiteralType
+        init(integerLiteral value: Self.LiteralType)
+    }
+    public protocol ExpressibleByFloatLiteral {
+        associatedtype LiteralType
+        init(floatLiteral value: Self.LiteralType)
+    }
+    public protocol ExpressibleByCharLiteral {
+        init(charLiteral value: Char)
+    }
+    public protocol ExpressibleByBoolLiteral {
+        init(boolLiteral value: Bool)
+    }
+    public protocol ExpressibleByNullLiteral {
+        init(nullLiteral: Void)
+    }
+    public protocol ExpressibleByNullptrLiteral {
+        init(nullptrLiteral: Void*)
+    }
+    public protocol ExpressibleByVoidLiteral {
+        init(voidLiteral: Void)
+    }
     """
 }
 
