@@ -5,32 +5,40 @@ public enum TrussType {
     public class TrussType {
         @abstractInit
         public init() {}
-        public var text: String { "unknown" }
+        public var text: String {
+            "unknown"
+        }
     }
 
     public final class VoidType: TrussType, @unchecked Sendable {
         public static let INSTANCE = VoidType()
         private override init() {}
-        public override var text: String { "Void" }
+        public override var text: String {
+            "Void"
+        }
     }
 
     public final class NeverType: TrussType, @unchecked Sendable {
         public static let INSTANCE = NeverType()
         private override init() {}
-        public override var text: String { "Never" }
+        public override var text: String {
+            "Never"
+        }
     }
 
     public final class ErrorType: TrussType, @unchecked Sendable {
         public static let INSTANCE = ErrorType()
         private override init() {}
-        public override var text: String { "ErrorType" }
+        public override var text: String {
+            "ErrorType"
+        }
     }
 
     @abstractClass
     public class NominalType: TrussType {
         public let id: Id.ASTTypeId
         public let name: String
-        public var symbol: Symbol.NominalTypeSymbol? = nil
+        public var symbol: Symbol.NominalTypeSymbol?
         @abstractInit
         public init(_ id: Id.ASTTypeId, _ name: String) {
             self.id = id
@@ -44,7 +52,9 @@ public enum TrussType {
             super.init(id, name)
         }
 
-        public override var text: String { "StructType(\"\(name)\")" }
+        public override var text: String {
+            "StructType(\"\(name)\")"
+        }
     }
 
     public final class ClassType: NominalType {
@@ -54,7 +64,9 @@ public enum TrussType {
             super.init(id, name)
         }
 
-        public override var text: String { "ClassType(\"\(name)\")" }
+        public override var text: String {
+            "ClassType(\"\(name)\")"
+        }
     }
 
     public final class EnumType: NominalType {
@@ -63,7 +75,9 @@ public enum TrussType {
             super.init(id, name)
         }
 
-        public override var text: String { "EnumType(\"\(name)\")" }
+        public override var text: String {
+            "EnumType(\"\(name)\")"
+        }
     }
 
     public final class ProtocolType: NominalType {
@@ -72,7 +86,9 @@ public enum TrussType {
             super.init(id, name)
         }
 
-        public override var text: String { "ProtocolType(\"\(name)\")" }
+        public override var text: String {
+            "ProtocolType(\"\(name)\")"
+        }
     }
 
     public final class ActorType: NominalType {
@@ -81,7 +97,9 @@ public enum TrussType {
             super.init(id, name)
         }
 
-        public override var text: String { "ActorType(\"\(name)\")" }
+        public override var text: String {
+            "ActorType(\"\(name)\")"
+        }
     }
 
     public final class PointerType: TrussType {
@@ -92,7 +110,9 @@ public enum TrussType {
             self.isNonnull = isNonnull
         }
 
-        public override var text: String { "PointerType(pointee: \(pointee.text), isNonnull: \(isNonnull))" }
+        public override var text: String {
+            "PointerType(pointee: \(pointee.text), isNonnull: \(isNonnull))"
+        }
     }
 
     public final class TupleType: TrussType {
@@ -130,7 +150,7 @@ public enum TrussType {
         public let returnType: TrussType
         public init(
             selfType: TrussType? = nil, parameters: [Parameter], isVariadic: Bool = false, isAsync: Bool = false,
-            isThrowing: Bool = false, throwsTypes: [TrussType] = [], returnType: TrussType = VoidType.INSTANCE
+            isThrowing: Bool = false, throwsTypes: [TrussType] = [], returnType: TrussType = VoidType.INSTANCE,
         ) {
             self.selfType = selfType
             self.parameters = parameters
@@ -161,7 +181,7 @@ public enum TrussType {
         public let returnType: TrussType
         public init(
             selfType: TrussType? = nil, parameters: [Parameter], isVariadic: Bool = false, isAsync: Bool = false,
-            isThrowing: Bool = false, throwsTypes: [TrussType] = [], returnType: TrussType = VoidType.INSTANCE
+            isThrowing: Bool = false, throwsTypes: [TrussType] = [], returnType: TrussType = VoidType.INSTANCE,
         ) {
             self.selfType = selfType
             self.parameters = parameters
@@ -188,9 +208,9 @@ public enum TrussType {
     }
 
     public final class GenericInstantiation: TrussType {
-        public let base: NominalType
+        public let base: TrussType
         public let arguments: [TrussType]
-        public init(base: NominalType, arguments: [TrussType]) {
+        public init(base: TrussType, arguments: [TrussType]) {
             self.base = base
             self.arguments = arguments
         }
@@ -199,7 +219,7 @@ public enum TrussType {
     public final class TypeVariableType: TrussType {
         public let id: Id.TypeVariableId
         public let name: String?
-        public var binding: TrussType? = nil
+        public var binding: TrussType?
         public init(_ id: Id.TypeVariableId, _ name: String? = nil) {
             self.id = id
             self.name = name
@@ -234,7 +254,9 @@ public enum TrussType {
             self.name = name
         }
 
-        public override var text: String { "BuiltinType(\"\(name)\")" }
+        public override var text: String {
+            "BuiltinType(\"\(name)\")"
+        }
     }
 
     public final class CallType: TrussType {
@@ -244,11 +266,24 @@ public enum TrussType {
         public init(
             arguments: [AST.LabeledArgument],
             trailingClosures: [(Token?, AST.Closure)],
-            returnType: TrussType
+            returnType: TrussType,
         ) {
             self.arguments = arguments
             self.trailingClosures = trailingClosures
             self.returnType = returnType
         }
     }
+
+    public final class SortType: TrussType {
+        public let level: UInt64
+        public init(level: UInt64) {
+            self.level = level
+        }
+    }
+    /*
+     public final class VariableRefType: TrussType {}
+     public final class IntLiteralType: TrussType { let value: Int }
+     public final class BoolLit: TrussType { let value: Bool }
+     public final class Ascription: TrussType { let expr: TrussType; let type: TrussType }
+     */
 }

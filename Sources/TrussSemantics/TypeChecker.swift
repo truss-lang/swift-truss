@@ -473,6 +473,7 @@ public enum Constraint: CustomStringConvertible {
     case Equals(TrussType.TrussType, TrussType.TrussType)
     case ConvertibleTo(TrussType.TrussType, TrussType.TrussType)
     case ConformsTo(TrussType.TrussType, TrussType.TrussType)
+    case Disjunction(TrussType.TrussType, [OverloadChoice])
 
     public var description: String {
         switch self {
@@ -482,6 +483,16 @@ public enum Constraint: CustomStringConvertible {
             ".ConvertibleTo(\(t1.text), \(t2.text))"
         case let .ConformsTo(t1, t2):
             ".ConformsTo(\(t1.text), \(t2.text))"
+        case let .Disjunction(t, choices):
+            ".Disjunction(\(t.text), \(choices))"
         }
+    }
+}
+
+public struct OverloadChoice: CustomStringConvertible {
+    public let ty: TrussType.TrussType
+
+    public var description: String {
+        "OverloadChoice(\(ty.text))"
     }
 }

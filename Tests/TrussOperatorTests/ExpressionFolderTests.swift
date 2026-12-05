@@ -679,7 +679,7 @@ func genericApplicationWithClosureTypeArgumentInstantiatesClosureType() {
     #expect(!context.diagnosticEngine.hasErrors)
     let parameter = parameterType(programs[0], function: "take")
     let instantiation = parameter?.ty as? TrussType.GenericInstantiation
-    #expect(instantiation?.base.name == "Box")
+    #expect((instantiation?.base as? TrussType.NominalType)?.name == "Box")
     #expect(instantiation?.arguments.count == 1)
     let closure = instantiation?.arguments.first as? TrussType.ClosureType
     #expect(closure?.parameters.count == 1)
@@ -700,7 +700,7 @@ func genericApplicationWithFunctionTypeArgumentInstantiatesFunctionType() {
     #expect(!context.diagnosticEngine.hasErrors)
     let parameter = parameterType(programs[0], function: "take")
     let instantiation = parameter?.ty as? TrussType.GenericInstantiation
-    #expect(instantiation?.base.name == "Box")
+    #expect((instantiation?.base as? TrussType.NominalType)?.name == "Box")
     let functionType = instantiation?.arguments.first as? TrussType.FunctionType
     #expect(functionType?.parameters.count == 0)
 }

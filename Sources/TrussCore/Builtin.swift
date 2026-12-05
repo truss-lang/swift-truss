@@ -108,15 +108,15 @@ public enum Builtin {
                         labels: arity == 1 ? [nil] : [nil, nil],
                         hasDefaults: arity == 1 ? [false] : [false, false],
                         isVararg: arity == 1 ? [false] : [false, false],
-                        isVariadic: false
-                    )
+                        isVariadic: false,
+                    ),
                 )
                 function.isBuiltin = true
                 let parameters = (0 ..< arity).map { _ in
                     TrussType.FunctionType.Parameter(label: nil, type: builtinType)
                 }
                 function.functionType = TrussType.FunctionType(
-                    parameters: parameters, returnType: returnType
+                    parameters: parameters, returnType: returnType,
                 )
                 context.register(symbol: function)
                 package.scope.values[functionName, default: []].append(function)

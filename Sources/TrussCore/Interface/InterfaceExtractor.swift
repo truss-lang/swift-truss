@@ -176,7 +176,11 @@ public struct InterfaceExtractor {
         case let n as TrussType.NominalType:
             .Nominal(n.name, [])
         case let gi as TrussType.GenericInstantiation:
-            .Nominal(gi.base.name, gi.arguments.map(typeRef))
+            if let base = gi.base as? TrussType.NominalType {
+                .Nominal(base.name, gi.arguments.map(typeRef))
+            } else {
+                typeRef(gi.base)
+            }
         case let c as TrussType.CompositionType:
             .Composition(c.members.map(typeRef))
         case let v as TrussType.VariadicType:

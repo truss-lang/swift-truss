@@ -25,7 +25,7 @@ public final class CodeGen: TIR.Visitor {
 
     public init(
         context: TrussCore.Context, llvmContext: LLVMSwiftBinding.Context,
-        target: String? = nil
+        target: String? = nil,
     ) {
         self.context = context
         self.llvmContext = llvmContext
@@ -97,7 +97,7 @@ public final class CodeGen: TIR.Visitor {
         let functionType = llvmContext.functionType(
             returnType: returnType,
             parameterTypes: parameterTypes,
-            isVariadic: function.isVariadic
+            isVariadic: function.isVariadic,
         )
         let f = module.addFunction(function.name, type: functionType)
         for (argument, tirParameter) in zip(f.parameters, function.parameters) {
@@ -118,7 +118,7 @@ public final class CodeGen: TIR.Visitor {
         blockMap = [:]
 
         for (tirParameter, llvmArgument) in zip(
-            function.parameters, llvmFunction.parameters
+            function.parameters, llvmFunction.parameters,
         ) {
             valueMap[ObjectIdentifier(tirParameter)] = llvmArgument
         }
@@ -263,7 +263,7 @@ public final class CodeGen: TIR.Visitor {
         let lowered = llvmContext.functionType(
             returnType: lowerToLLVMStorageType(returnType),
             parameterTypes: parameters.map { lowerToLLVMStorageType($0) },
-            isVariadic: isVariadic
+            isVariadic: isVariadic,
         )
         signatureTypeMap[ty] = lowered
         return lowered
@@ -275,7 +275,7 @@ public final class CodeGen: TIR.Visitor {
         }
         return llvmContext.constantInt(
             dataLayout.abiSizeOfType(ty),
-            type: llvmContext.int64
+            type: llvmContext.int64,
         )
     }
 
@@ -320,7 +320,7 @@ public final class CodeGen: TIR.Visitor {
     public override func visitAllocStack(_ instruction: TIR.AllocStack, additional: Any? = nil) -> Any? {
         let built = builder.buildAlloca(
             lowerToLLVMStorageType(instruction.allocatedType),
-            name: instruction.result.name
+            name: instruction.result.name,
         )
         valueMap[ObjectIdentifier(instruction.result)] = built
         return nil
@@ -338,12 +338,12 @@ public final class CodeGen: TIR.Visitor {
         let built = builder.buildCall(
             mallocFunction,
             [sizeOf(ty)],
-            name: instruction.result.name
+            name: instruction.result.name,
         )
         let rcPtr = builder.buildStructGEP(
             ty,
             built,
-            index: UInt32(Self.ReferenceCountIndex)
+            index: UInt32(Self.ReferenceCountIndex),
         )
         builder.buildStore(llvmContext.constantInt(1, type: llvmContext.int64), to: rcPtr)
         valueMap[ObjectIdentifier(instruction.result)] = built
@@ -364,7 +364,7 @@ public final class CodeGen: TIR.Visitor {
         let rcPtr = builder.buildGEP(
             ty,
             value,
-            indices: [llvmContext.constantInt(UInt64(Self.ReferenceCountIndex), type: llvmContext.int64)]
+            indices: [llvmContext.constantInt(UInt64(Self.ReferenceCountIndex), type: llvmContext.int64)],
         )
         let v = builder.buildLoad(llvmContext.int64, rcPtr)
         let newV = builder.buildAdd(v, llvmContext.constantInt(1, type: llvmContext.int64))
@@ -382,7 +382,7 @@ public final class CodeGen: TIR.Visitor {
         let rcPtr = builder.buildGEP(
             ty,
             value,
-            indices: [llvmContext.constantInt(UInt64(Self.ReferenceCountIndex), type: llvmContext.int64)]
+            indices: [llvmContext.constantInt(UInt64(Self.ReferenceCountIndex), type: llvmContext.int64)],
         )
         let v = builder.buildLoad(llvmContext.int64, rcPtr)
         let newV = builder.buildSub(v, llvmContext.constantInt(1, type: llvmContext.int64))
@@ -410,7 +410,7 @@ public final class CodeGen: TIR.Visitor {
         let built = builder.buildLoad(
             lowerToLLVMStorageType(instruction.result.ty),
             ptr,
-            name: instruction.result.name
+            name: instruction.result.name,
         )
         valueMap[ObjectIdentifier(instruction.result)] = built
         return nil
@@ -443,13 +443,13 @@ public final class CodeGen: TIR.Visitor {
     @discardableResult
     public override func visitConditionalBranch(
         _ conditionalBranch: TIR.ConditionalBranch,
-        additional: Any? = nil
+        additional: Any? = nil,
     ) -> Any? {
         let cond = llvmValue(conditionalBranch.condition)!
         builder.buildCondBr(
             cond,
             then: blockMap[ObjectIdentifier(conditionalBranch.trueBranch)]!,
-            else: blockMap[ObjectIdentifier(conditionalBranch.falseBranch)]!
+            else: blockMap[ObjectIdentifier(conditionalBranch.falseBranch)]!,
         )
         return nil
     }
@@ -518,7 +518,7 @@ public final class CodeGen: TIR.Visitor {
 
     @discardableResult
     public override func visitUnaryArith(
-        _ instruction: TIR.UnaryArith, additional: Any? = nil
+        _ instruction: TIR.UnaryArith, additional: Any? = nil,
     ) -> Any? {
         guard let registry else {
             fatalError("unreachable")
@@ -561,7 +561,7 @@ public final class CodeGen: TIR.Visitor {
         let type = lowerToLLVMType(instruction.sizedType)
         valueMap[ObjectIdentifier(instruction.result)] = llvmContext.constantInt(
             dataLayout.abiSizeOfType(type),
-            type: llvmContext.int64
+            type: llvmContext.int64,
         )
         return nil
     }
@@ -588,7 +588,7 @@ public final class CodeGen: TIR.Visitor {
     private func compare(
         _ instruction: TIR.BinaryArith, lhs: LLVMSwiftBinding.Value,
         rhs: LLVMSwiftBinding.Value, kind: TIRType.PrimitiveKind?,
-        predicate: LLVMSwiftBinding.IntPredicate?
+        predicate: LLVMSwiftBinding.IntPredicate?,
     ) -> LLVMSwiftBinding.Value {
         switch kind {
         case .Float:
@@ -605,7 +605,7 @@ public final class CodeGen: TIR.Visitor {
     }
 
     private func intPredicate(
-        for op: TIR.ArithOp, unsigned: Bool
+        for op: TIR.ArithOp, unsigned: Bool,
     ) -> LLVMSwiftBinding.IntPredicate {
         switch op {
         case .Eq:
@@ -662,7 +662,7 @@ public final class CodeGen: TIR.Visitor {
             }
             return llvmContext.constantInt(
                 signed: Int64(packed),
-                type: llvmContext.int32
+                type: llvmContext.int32,
             )
         case let literal as TIR.BoolLiteral:
             return llvmContext.constantInt(literal.value ? 1 : 0, type: llvmContext.int1)
@@ -717,7 +717,7 @@ public final class CodeGen: TIR.Visitor {
 
     @discardableResult
     public override func visitAddressToPointer(
-        _ instruction: TIR.AddressToPointer, additional: Any? = nil
+        _ instruction: TIR.AddressToPointer, additional: Any? = nil,
     ) -> Any? {
         valueMap[ObjectIdentifier(instruction.result)] = llvmValue(instruction.address)
         return nil
@@ -725,7 +725,7 @@ public final class CodeGen: TIR.Visitor {
 
     @discardableResult
     public override func visitPointerToAddress(
-        _ instruction: TIR.PointerToAddress, additional: Any? = nil
+        _ instruction: TIR.PointerToAddress, additional: Any? = nil,
     ) -> Any? {
         valueMap[ObjectIdentifier(instruction.result)] = llvmValue(instruction.pointer)
         return nil
@@ -740,7 +740,7 @@ public final class CodeGen: TIR.Visitor {
         }
         let functionType = llvmContext.functionType(
             returnType: llvmContext.pointerType(),
-            parameterTypes: [llvmContext.int64]
+            parameterTypes: [llvmContext.int64],
         )
         return module.addFunction("malloc", type: functionType)
     }
@@ -754,7 +754,7 @@ public final class CodeGen: TIR.Visitor {
         }
         let functionType = llvmContext.functionType(
             returnType: llvmContext.void,
-            parameterTypes: [llvmContext.pointerType()]
+            parameterTypes: [llvmContext.pointerType()],
         )
         return module.addFunction("free", type: functionType)
     }

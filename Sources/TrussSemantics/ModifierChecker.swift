@@ -232,8 +232,12 @@ public final class ModifierChecker: AST.Visitor {
                 }
                 if let type = variableDecl.symbol?.type {
                     let isClass = type is TrussType.ClassType
-                        || (type as? TrussType.GenericInstantiation).flatMap { generic in
-                            generic.base.name == "Optional" ? generic.arguments.first : nil
+                        || (type as? TrussType.GenericInstantiation).flatMap {
+                            if let base = $0.base as? TrussType.NominalType, base.name == "Optional" {
+                                $0.arguments.first
+                            } else {
+                                nil
+                            }
                         } is TrussType.ClassType
                     if !isClass {
                         context.emitError(

@@ -196,7 +196,7 @@ final class TypeLower {
         case let nominal as TrussType.NominalType:
             return nominalType(nominal)
         case let optional as TrussType.GenericInstantiation
-            where optional.base.name == "Optional":
+            where (optional.base as? TrussType.NominalType)?.name == "Optional":
             if let wrapped = optional.arguments.first {
                 return optionalEnumType(wrapped)
             }

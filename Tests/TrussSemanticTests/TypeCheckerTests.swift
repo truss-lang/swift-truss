@@ -100,7 +100,7 @@ func optionalAnnotation() throws {
     let (_, programs) = runTypeChecker(["struct S {}\nlet x: S?"])
     let variableDecl = programs[0].statements[1] as! AST.VariableDecl
     let optional = try #require(variableDecl.symbol?.type as? TrussType.GenericInstantiation)
-    #expect(optional.base.name == "Optional")
+    #expect((optional.base as? TrussType.NominalType)?.name == "Optional")
     #expect(optional.arguments.first is TrussType.StructType)
 }
 
@@ -157,7 +157,7 @@ func declaredFunctionType() throws {
     let optional = try #require(
         functionType.parameters[1].type as? TrussType.GenericInstantiation
     )
-    #expect(optional.base.name == "Optional")
+    #expect((optional.base as? TrussType.NominalType)?.name == "Optional")
     #expect(optional.arguments.first is TrussType.StructType)
     #expect(functionType.returnType is TrussType.StructType)
     let paramSymbol = try #require(symbol.scope.values["a"]?.first as? Symbol.VariableSymbol)
@@ -577,7 +577,7 @@ func optionalChainingMemberAccess() throws {
     #expect(!context.diagnosticEngine.hasErrors)
     let variableDecl = programs[0].statements[4] as! AST.VariableDecl
     let optional = try #require(variableDecl.symbol?.type as? TrussType.GenericInstantiation)
-    #expect(optional.base.name == "Optional")
+    #expect((optional.base as? TrussType.NominalType)?.name == "Optional")
     #expect(optional.arguments.first is TrussType.StructType)
 }
 
@@ -1602,7 +1602,7 @@ func tryQuestionWrapsResultInOptional() throws {
     )
     let variableDecl = programs[0].statements[3] as! AST.VariableDecl
     let type = try #require(variableDecl.symbol?.type)
-    #expect((type as? TrussType.GenericInstantiation)?.base.name == "Optional")
+    #expect(((type as? TrussType.GenericInstantiation)?.base as? TrussType.NominalType)?.name == "Optional")
 }
 
 @Test
@@ -2540,7 +2540,7 @@ func genericInstanceMethodSelfSymbolType() throws {
     let structDecl = programs[0].statements[0] as! AST.StructDecl
     let selfSymbol = try selfSymbol(of: memberFunction("m", in: structDecl.symbol))
     let selfType = try #require(selfSymbol.type as? TrussType.GenericInstantiation)
-    #expect(selfType.base.name == "S")
+    #expect((selfType.base as? TrussType.NominalType)?.name == "S")
     #expect(selfType.arguments.count == 1)
     let parameter = try #require(selfType.arguments.first as? TrussType.GenericParamType)
     #expect(parameter.name == "T")
