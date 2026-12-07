@@ -8,6 +8,43 @@ public enum TrussType {
         public var text: String {
             "unknown"
         }
+
+        public func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            self
+        }
+
+        public func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            self
+        }
+    }
+
+    public indirect enum Level {
+        case Zero
+        case Succ(Level)
+        case Max(Level, Level)
+        case IMax(Level, Level)
+        case Param(Symbol.GenericParamSymbol?)
+        case Meta(Id.TypeVariableId)
+
+        public var text: String {
+            switch self {
+            case .Zero:
+                "0"
+            case let .Succ(inner):
+                "succ(\(inner.text))"
+            case let .Max(lhs, rhs):
+                "max(\(lhs.text), \(rhs.text))"
+            case let .IMax(lhs, rhs):
+                "imax(\(lhs.text), \(rhs.text))"
+            case let .Param(symbol):
+                symbol?.name ?? "_"
+            case let .Meta(id):
+                "?\(id.id)"
+            }
+        }
+
     }
 
     public final class VoidType: TrussType, @unchecked Sendable {
@@ -44,74 +81,72 @@ public enum TrussType {
             self.id = id
             self.name = name
         }
+
+        public override var text: String {
+            name
+        }
     }
 
     public final class StructType: NominalType {
         public var conformances: [ProtocolType] = []
-        public init(id: Id.ASTTypeId, name: String) {
+        init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
-        }
-
-        public override var text: String {
-            "StructType(\"\(name)\")"
         }
     }
 
     public final class ClassType: NominalType {
         public var superclass: ClassType?
         public var conformances: [ProtocolType] = []
-        public init(id: Id.ASTTypeId, name: String) {
+        init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
-        }
-
-        public override var text: String {
-            "ClassType(\"\(name)\")"
         }
     }
 
     public final class EnumType: NominalType {
         public var conformances: [ProtocolType] = []
-        public init(id: Id.ASTTypeId, name: String) {
+        init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
-        }
-
-        public override var text: String {
-            "EnumType(\"\(name)\")"
         }
     }
 
     public final class ProtocolType: NominalType {
         public var conformances: [ProtocolType] = []
-        public init(id: Id.ASTTypeId, name: String) {
+        init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
-        }
-
-        public override var text: String {
-            "ProtocolType(\"\(name)\")"
         }
     }
 
     public final class ActorType: NominalType {
         public var conformances: [ProtocolType] = []
-        public init(id: Id.ASTTypeId, name: String) {
+        init(id: Id.ASTTypeId, name: String) {
             super.init(id, name)
-        }
-
-        public override var text: String {
-            "ActorType(\"\(name)\")"
         }
     }
 
     public final class PointerType: TrussType {
         public let pointee: TrussType
         public let isNonnull: Bool
-        public init(_ pointee: TrussType, isNonnull: Bool = false) {
+        init(_ pointee: TrussType, isNonnull: Bool = false) {
             self.pointee = pointee
             self.isNonnull = isNonnull
         }
 
         public override var text: String {
-            "PointerType(pointee: \(pointee.text), isNonnull: \(isNonnull))"
+            pointee.text + (isNonnull ? "*!" : "*")
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            let pointee = pointee.shifted(by: delta, cutoff: cutoff, context: context)
+            return context.pointerType(pointee, isNonnull: isNonnull)
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            let pointee = pointee.substituted(
+                index: index, with: replacement, cutoff: cutoff, context: context,
+            )
+            return context.pointerType(pointee, isNonnull: isNonnull)
         }
     }
 
@@ -126,8 +161,39 @@ public enum TrussType {
         }
 
         public let elements: [Element]
-        public init(_ elements: [Element]) {
+        init(_ elements: [Element]) {
             self.elements = elements
+        }
+
+        public override var text: String {
+            "(" + elements.map { element in
+                if let label = element.label {
+                    return "\(label): \(element.type.text)"
+                }
+                return element.type.text
+            }.joined(separator: ", ") + ")"
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.tupleType(elements.map {
+                Element(
+                    label: $0.label,
+                    type: $0.type.shifted(by: delta, cutoff: cutoff, context: context),
+                )
+            })
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.tupleType(elements.map {
+                Element(
+                    label: $0.label,
+                    type: $0.type.substituted(
+                        index: index, with: replacement, cutoff: cutoff, context: context,
+                    ),
+                )
+            })
         }
     }
 
@@ -148,7 +214,7 @@ public enum TrussType {
         public let isThrowing: Bool
         public let throwsTypes: [TrussType]
         public let returnType: TrussType
-        public init(
+        init(
             selfType: TrussType? = nil, parameters: [Parameter], isVariadic: Bool = false, isAsync: Bool = false,
             isThrowing: Bool = false, throwsTypes: [TrussType] = [], returnType: TrussType = VoidType.INSTANCE,
         ) {
@@ -159,6 +225,59 @@ public enum TrussType {
             self.isThrowing = isThrowing
             self.throwsTypes = throwsTypes
             self.returnType = returnType
+        }
+
+        public override var text: String {
+            typeCallableText(
+                parameters: parameters.map { (label: $0.label, type: $0.type.text) },
+                selfType: selfType?.text, isFunction: true, isVariadic: isVariadic,
+                isAsync: isAsync, isThrowing: isThrowing,
+                throwsTypes: throwsTypes.map(\.text), returnType: returnType.text,
+            )
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.functionType(
+                selfType: selfType?.shifted(by: delta, cutoff: cutoff, context: context),
+                parameters: parameters.map {
+                    Parameter(
+                        label: $0.label,
+                        type: $0.type.shifted(by: delta, cutoff: cutoff, context: context),
+                    )
+                },
+                isVariadic: isVariadic,
+                isAsync: isAsync,
+                isThrowing: isThrowing,
+                throwsTypes: throwsTypes.map { $0.shifted(by: delta, cutoff: cutoff, context: context) },
+                returnType: returnType.shifted(by: delta, cutoff: cutoff, context: context),
+            )
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.functionType(
+                selfType: selfType?.substituted(
+                    index: index, with: replacement, cutoff: cutoff, context: context,
+                ),
+                parameters: parameters.map {
+                    Parameter(
+                        label: $0.label,
+                        type: $0.type.substituted(
+                            index: index, with: replacement, cutoff: cutoff, context: context,
+                        ),
+                    )
+                },
+                isVariadic: isVariadic,
+                isAsync: isAsync,
+                isThrowing: isThrowing,
+                throwsTypes: throwsTypes.map {
+                    $0.substituted(index: index, with: replacement, cutoff: cutoff, context: context)
+                },
+                returnType: returnType.substituted(
+                    index: index, with: replacement, cutoff: cutoff, context: context,
+                ),
+            )
         }
     }
 
@@ -179,7 +298,7 @@ public enum TrussType {
         public let isThrowing: Bool
         public let throwsTypes: [TrussType]
         public let returnType: TrussType
-        public init(
+        init(
             selfType: TrussType? = nil, parameters: [Parameter], isVariadic: Bool = false, isAsync: Bool = false,
             isThrowing: Bool = false, throwsTypes: [TrussType] = [], returnType: TrussType = VoidType.INSTANCE,
         ) {
@@ -191,28 +310,133 @@ public enum TrussType {
             self.throwsTypes = throwsTypes
             self.returnType = returnType
         }
+
+        public override var text: String {
+            typeCallableText(
+                parameters: parameters.map { (label: $0.label, type: $0.type.text) },
+                selfType: selfType?.text, isFunction: false, isVariadic: isVariadic,
+                isAsync: isAsync, isThrowing: isThrowing,
+                throwsTypes: throwsTypes.map(\.text), returnType: returnType.text,
+            )
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.closureType(
+                selfType: selfType?.shifted(by: delta, cutoff: cutoff, context: context),
+                parameters: parameters.map {
+                    Parameter(
+                        label: $0.label,
+                        type: $0.type.shifted(by: delta, cutoff: cutoff, context: context),
+                    )
+                },
+                isVariadic: isVariadic,
+                isAsync: isAsync,
+                isThrowing: isThrowing,
+                throwsTypes: throwsTypes.map { $0.shifted(by: delta, cutoff: cutoff, context: context) },
+                returnType: returnType.shifted(by: delta, cutoff: cutoff, context: context),
+            )
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.closureType(
+                selfType: selfType?.substituted(
+                    index: index, with: replacement, cutoff: cutoff, context: context,
+                ),
+                parameters: parameters.map {
+                    Parameter(
+                        label: $0.label,
+                        type: $0.type.substituted(
+                            index: index, with: replacement, cutoff: cutoff, context: context,
+                        ),
+                    )
+                },
+                isVariadic: isVariadic,
+                isAsync: isAsync,
+                isThrowing: isThrowing,
+                throwsTypes: throwsTypes.map {
+                    $0.substituted(index: index, with: replacement, cutoff: cutoff, context: context)
+                },
+                returnType: returnType.substituted(
+                    index: index, with: replacement, cutoff: cutoff, context: context,
+                ),
+            )
+        }
     }
 
     public final class CompositionType: TrussType {
         public let members: [TrussType]
-        public init(_ members: [TrussType]) {
+        init(_ members: [TrussType]) {
             self.members = members
+        }
+
+        public override var text: String {
+            members.map(\.text).joined(separator: " & ")
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.compositionType(members.map { $0.shifted(by: delta, cutoff: cutoff, context: context) })
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.compositionType(members.map {
+                $0.substituted(index: index, with: replacement, cutoff: cutoff, context: context)
+            })
         }
     }
 
     public final class VariadicType: TrussType {
         public let base: TrussType
-        public init(_ base: TrussType) {
+        init(_ base: TrussType) {
             self.base = base
+        }
+
+        public override var text: String {
+            base.text + "..."
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.variadicType(base.shifted(by: delta, cutoff: cutoff, context: context))
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.variadicType(base.substituted(index: index, with: replacement, cutoff: cutoff, context: context))
         }
     }
 
-    public final class GenericInstantiation: TrussType {
+    public final class ApplicationType: TrussType {
         public let base: TrussType
         public let arguments: [TrussType]
-        public init(base: TrussType, arguments: [TrussType]) {
+        init(base: TrussType, arguments: [TrussType]) {
             self.base = base
             self.arguments = arguments
+        }
+
+        public override var text: String {
+            base.text + "<" + arguments.map(\.text).joined(separator: ", ") + ">"
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.applicationType(
+                base: base.shifted(by: delta, cutoff: cutoff, context: context),
+                arguments: arguments.map { $0.shifted(by: delta, cutoff: cutoff, context: context) },
+            )
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.applicationType(
+                base: base.substituted(index: index, with: replacement, cutoff: cutoff, context: context),
+                arguments: arguments.map {
+                    $0.substituted(index: index, with: replacement, cutoff: cutoff, context: context)
+                },
+            )
         }
     }
 
@@ -220,70 +444,250 @@ public enum TrussType {
         public let id: Id.TypeVariableId
         public let name: String?
         public var binding: TrussType?
-        public init(_ id: Id.TypeVariableId, _ name: String? = nil) {
+        init(_ id: Id.TypeVariableId, _ name: String? = nil) {
             self.id = id
             self.name = name
         }
 
         public override var text: String {
-            "TypeVariableType(id: \(id.id)" + (name.map { ", name: \($0)" } ?? "") + ")"
-        }
-    }
-
-    public final class ForallType: TrussType {
-        public let parameters: [Symbol.GenericParamSymbol]
-        public let body: TrussType
-        public init(parameters: [Symbol.GenericParamSymbol], body: TrussType) {
-            self.parameters = parameters
-            self.body = body
+            name ?? "T\(id.id)"
         }
     }
 
     public final class GenericParamType: TrussType {
         public let name: String
         public let symbol: Symbol.GenericParamSymbol?
-        public init(_ name: String, _ symbol: Symbol.GenericParamSymbol? = nil) {
+        init(_ name: String, _ symbol: Symbol.GenericParamSymbol? = nil) {
             self.name = name
             self.symbol = symbol
+        }
+
+        public override var text: String {
+            name
         }
     }
 
     public final class BuiltinType: TrussType {
         public let name: String
-        public init(_ name: String) {
+        init(_ name: String) {
             self.name = name
         }
 
         public override var text: String {
-            "BuiltinType(\"\(name)\")"
-        }
-    }
-
-    public final class CallType: TrussType {
-        public let arguments: [AST.LabeledArgument]
-        public let trailingClosures: [(Token?, AST.Closure)]
-        public let returnType: TrussType
-        public init(
-            arguments: [AST.LabeledArgument],
-            trailingClosures: [(Token?, AST.Closure)],
-            returnType: TrussType,
-        ) {
-            self.arguments = arguments
-            self.trailingClosures = trailingClosures
-            self.returnType = returnType
+            name
         }
     }
 
     public final class SortType: TrussType {
-        public let level: UInt64
-        public init(level: UInt64) {
+        public let level: Level
+        init(_ level: Level) {
             self.level = level
         }
+
+        public override var text: String {
+            "Sort(\(level.text))"
+        }
     }
-    /*
-     public final class VariableRefType: TrussType {}
-     public final class IntLiteralType: TrussType { let value: Int }
-     public final class BoolLit: TrussType { let value: Bool }
-     public final class Ascription: TrussType { let expr: TrussType; let type: TrussType }
-     */
+
+    public final class PiType: TrussType {
+        public let binderName: String?
+        public let domain: TrussType
+        public let codomain: TrussType
+        init(binderName: String? = nil, domain: TrussType, codomain: TrussType) {
+            self.binderName = binderName
+            self.domain = domain
+            self.codomain = codomain
+        }
+
+        public override var text: String {
+            "(\(binderName ?? "_"): \(domain.text)) -> \(codomain.text)"
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.piType(
+                binderName: binderName,
+                domain: domain.shifted(by: delta, cutoff: cutoff, context: context),
+                codomain: codomain.shifted(by: delta, cutoff: cutoff + 1, context: context),
+            )
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.piType(
+                binderName: binderName,
+                domain: domain.substituted(index: index, with: replacement, cutoff: cutoff, context: context),
+                codomain: codomain.substituted(
+                    index: index, with: replacement, cutoff: cutoff + 1, context: context,
+                ),
+            )
+        }
+    }
+
+    public final class SigmaType: TrussType {
+        public let binderName: String?
+        public let domain: TrussType
+        public let codomain: TrussType
+        init(binderName: String? = nil, domain: TrussType, codomain: TrussType) {
+            self.binderName = binderName
+            self.domain = domain
+            self.codomain = codomain
+        }
+
+        public override var text: String {
+            "(\(binderName ?? "_"): \(domain.text)) * \(codomain.text)"
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.sigmaType(
+                binderName: binderName,
+                domain: domain.shifted(by: delta, cutoff: cutoff, context: context),
+                codomain: codomain.shifted(by: delta, cutoff: cutoff + 1, context: context),
+            )
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.sigmaType(
+                binderName: binderName,
+                domain: domain.substituted(index: index, with: replacement, cutoff: cutoff, context: context),
+                codomain: codomain.substituted(
+                    index: index, with: replacement, cutoff: cutoff + 1, context: context,
+                ),
+            )
+        }
+    }
+
+    public final class BoundVariableType: TrussType {
+        public let index: Int
+        init(_ index: Int) {
+            self.index = index
+        }
+
+        public override var text: String {
+            "_\(index)"
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            index >= cutoff ? context.boundVariableType(index + delta) : self
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            if self.index == index + cutoff {
+                return replacement.shifted(by: cutoff, context: context)
+            }
+            if self.index > index + cutoff {
+                return context.boundVariableType(self.index - 1)
+            }
+            return self
+        }
+    }
+
+    public final class LambdaType: TrussType {
+        public let binderName: String?
+        public let body: TrussType
+        init(binderName: String? = nil, body: TrussType) {
+            self.binderName = binderName
+            self.body = body
+        }
+
+        public override var text: String {
+            "fun \(binderName ?? "_") => \(body.text)"
+        }
+
+        public override func shifted(by delta: Int, cutoff: Int = 0, context: Context) -> TrussType {
+            context.lambdaType(
+                binderName: binderName,
+                body: body.shifted(by: delta, cutoff: cutoff + 1, context: context),
+            )
+        }
+
+        public override func substituted(
+            index: Int, with replacement: TrussType, cutoff: Int = 0, context: Context,
+        ) -> TrussType {
+            context.lambdaType(
+                binderName: binderName,
+                body: body.substituted(index: index, with: replacement, cutoff: cutoff + 1, context: context),
+            )
+        }
+    }
+
+    public final class LiteralType: TrussType {
+        public enum Value: Hashable {
+            case Int(Int64)
+            case Bool(Bool)
+            case Char(Character)
+            case Float(Double)
+            case String(String)
+
+            public var text: String {
+                switch self {
+                case let .Int(value):
+                    "\(value)"
+                case let .Bool(value):
+                    value ? "true" : "false"
+                case let .Char(value):
+                    "'\(value)'"
+                case let .Float(value):
+                    "\(value)"
+                case let .String(value):
+                    "\"\(value)\""
+                }
+            }
+        }
+
+        public let value: Value
+        init(_ value: Value) {
+            self.value = value
+        }
+
+        public override var text: String {
+            value.text
+        }
+    }
+
+    public final class ConstantType: TrussType {
+        public let symbol: Id.SymbolId?
+        init(_ symbol: Id.SymbolId?) {
+            self.symbol = symbol
+        }
+
+        public override var text: String {
+            symbol.map { "#\($0.id)" } ?? "#_"
+        }
+    }
+}
+
+func typeCallableText(
+    parameters: [(label: String?, type: String)],
+    selfType: String?, isFunction: Bool, isVariadic: Bool,
+    isAsync: Bool, isThrowing: Bool, throwsTypes: [String],
+    returnType: String,
+) -> String {
+    var text = (selfType.map { $0 + "." } ?? "") + (isFunction ? "func(" : "(")
+    text += parameters.enumerated().map { index, parameter in
+        var type = parameter.type
+        if isVariadic, index == parameters.count - 1 {
+            type += "..."
+        }
+        if let label = parameter.label {
+            return "\(label): \(type)"
+        }
+        return type
+    }.joined(separator: ", ")
+    text += ")"
+    if isAsync {
+        text += " async"
+    }
+    if isThrowing {
+        text += " throws"
+        if !throwsTypes.isEmpty {
+            text += "(" + throwsTypes.joined(separator: ", ") + ")"
+        }
+    }
+    text += " -> " + returnType
+    return text
 }

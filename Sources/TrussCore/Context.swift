@@ -7,8 +7,19 @@ public final class Context {
     public private(set) var name2Package: [String: Symbol.PackageSymbol] = [:]
     public private(set) var name2GlobalBuiltinType: [String: Symbol.BuiltinTypeSymbol] = [:]
     public private(set) var typeTable: [Id.ASTTypeId: TrussType.TrussType] = [:]
+    var internedTypes: [TypeKey: TrussType.TrussType] = [:]
     public private(set) var allowedWarningRanges: [SourceRange] = []
     public init() {}
+
+    func intern<T: TrussType.TrussType>(_ key: TypeKey, _ make: () -> T) -> T {
+        if let existing = internedTypes[key] as? T {
+            return existing
+        }
+        let type = make()
+        internedTypes[key] = type
+        return type
+    }
+
     @discardableResult
     public func register(source: Source) -> Context {
         sourceTable[source.id] = source

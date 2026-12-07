@@ -75,7 +75,8 @@ public final class TrussPackageEncoder {
 
     private func typeChildren(_ t: InterfaceTypeRef) -> [InterfaceTypeRef] {
         switch t {
-        case .Void, .Never, .Error, .Builtin, .GenericParam, .TypeVariable: []
+        case .Void, .Never, .Error, .Builtin, .GenericParam, .TypeVariable,
+             .Sort, .BoundVariable, .Literal, .Constant: []
         case let .Nominal(_, args): args
         case let .Pointer(p, _): [p]
         case let .Tuple(els): els.map(\.type)
@@ -83,7 +84,10 @@ public final class TrussPackageEncoder {
         case let .Closure(c): c.parameters.map(\.type) + c.throwsTypes + [c.returnType]
         case let .Composition(m): m
         case let .Variadic(b): [b]
-        case let .Forall(_, b): [b]
+        case let .Application(base, args): [base] + args
+        case let .Pi(_, domain, codomain): [domain, codomain]
+        case let .Sigma(_, domain, codomain): [domain, codomain]
+        case let .Lambda(_, body): [body]
         }
     }
 
@@ -127,11 +131,64 @@ public final class TrussPackageEncoder {
         case let .Composition(m): w.u8(InterfaceTypeRefCode.Composition.rawValue); encodeRefs(m, w)
         case let .Variadic(b): w.u8(InterfaceTypeRefCode.Variadic.rawValue); encodeRef(b, w)
         case let .GenericParam(n): w.u8(InterfaceTypeRefCode.GenericParam.rawValue); w.string(n)
-        case let .Forall(ps, b):
-            w.u8(InterfaceTypeRefCode.Forall.rawValue); w.u32(UInt32(ps.count)); for p in ps {
-                w.string(p)
-            }; encodeRef(b, w)
         case let .TypeVariable(i): w.u8(InterfaceTypeRefCode.TypeVariable.rawValue); w.u32(UInt32(i))
+        case let .Application(base, args):
+            w.u8(InterfaceTypeRefCode.Application.rawValue); encodeRef(base, w); encodeRefs(args, w)
+        case let .Sort(level):
+            w.u8(InterfaceTypeRefCode.Sort.rawValue); encodeLevel(level, w)
+        case let .Pi(name, domain, codomain):
+            w.u8(InterfaceTypeRefCode.Pi.rawValue); w.stringOpt(name)
+            encodeRef(domain, w); encodeRef(codomain, w)
+        case let .Sigma(name, domain, codomain):
+            w.u8(InterfaceTypeRefCode.Sigma.rawValue); w.stringOpt(name)
+            encodeRef(domain, w); encodeRef(codomain, w)
+        case let .BoundVariable(index):
+            w.u8(InterfaceTypeRefCode.BoundVariable.rawValue); w.u32(UInt32(bitPattern: Int32(index)))
+        case let .Lambda(name, body):
+            w.u8(InterfaceTypeRefCode.Lambda.rawValue); w.stringOpt(name); encodeRef(body, w)
+        case let .Literal(literal):
+            w.u8(InterfaceTypeRefCode.Literal.rawValue); encodeLiteral(literal, w)
+        case let .Constant(symbol):
+            w.u8(InterfaceTypeRefCode.Constant.rawValue)
+            w.bool(symbol != nil)
+            if let symbol {
+                w.u64(symbol)
+            }
+        }
+    }
+
+    private func encodeLevel(_ level: InterfaceLevel, _ w: BitWriter) {
+        switch level {
+        case .Zero:
+            w.u8(0)
+        case let .Succ(inner):
+            w.u8(1); encodeLevel(inner, w)
+        case let .Max(lhs, rhs):
+            w.u8(2); encodeLevel(lhs, w); encodeLevel(rhs, w)
+        case let .IMax(lhs, rhs):
+            w.u8(3); encodeLevel(lhs, w); encodeLevel(rhs, w)
+        case let .Param(name, symbolId):
+            w.u8(4); w.stringOpt(name); w.bool(symbolId != nil)
+            if let symbolId {
+                w.u64(symbolId)
+            }
+        case let .Meta(id):
+            w.u8(5); w.u64(id)
+        }
+    }
+
+    private func encodeLiteral(_ literal: InterfaceLiteral, _ w: BitWriter) {
+        switch literal {
+        case let .Int(value):
+            w.u8(0); w.u64(UInt64(bitPattern: value))
+        case let .Bool(value):
+            w.u8(1); w.bool(value)
+        case let .Char(value):
+            w.u8(2); w.u32(value)
+        case let .Float(value):
+            w.u8(3); w.u64(value)
+        case let .String(value):
+            w.u8(4); w.string(value)
         }
     }
 

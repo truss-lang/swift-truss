@@ -2182,7 +2182,7 @@ public final class TIREmitter: AST.Visitor {
         if let builtin = type as? TrussType.BuiltinType {
             return builtin.name
         }
-        if let optional = type as? TrussType.GenericInstantiation,
+        if let optional = type as? TrussType.ApplicationType,
            let base = optional.base as? TrussType.NominalType,
            base.name == "Optional",
            let wrapped = optional.arguments.first

@@ -129,8 +129,39 @@ public struct ModuleInterfaceDumper {
         case let .Composition(m): m.map(typeText).joined(separator: " & ")
         case let .Variadic(b): "\(typeText(b))..."
         case let .GenericParam(n): n
-        case let .Forall(ps, b): "<\(ps.joined(separator: ", "))> \(typeText(b))"
         case let .TypeVariable(i): "T\(i)"
+        case let .Application(base, args):
+            "\(typeText(base))<\(args.map(typeText).joined(separator: ", "))>"
+        case let .Sort(level): "Sort(\(levelText(level)))"
+        case let .Pi(name, domain, codomain):
+            "(\(name ?? "_"): \(typeText(domain))) -> \(typeText(codomain))"
+        case let .Sigma(name, domain, codomain):
+            "(\(name ?? "_"): \(typeText(domain))) * \(typeText(codomain))"
+        case let .BoundVariable(index): "_\(index)"
+        case let .Lambda(name, body): "fun \(name ?? "_") => \(typeText(body))"
+        case let .Literal(literal): literalText(literal)
+        case let .Constant(symbol): symbol.map { "#\($0)" } ?? "#_"
+        }
+    }
+
+    private func levelText(_ level: InterfaceLevel) -> String {
+        switch level {
+        case .Zero: "0"
+        case let .Succ(inner): "succ(\(levelText(inner)))"
+        case let .Max(lhs, rhs): "max(\(levelText(lhs)), \(levelText(rhs)))"
+        case let .IMax(lhs, rhs): "imax(\(levelText(lhs)), \(levelText(rhs)))"
+        case let .Param(name, _): name ?? "_"
+        case let .Meta(id): "?\(id)"
+        }
+    }
+
+    private func literalText(_ literal: InterfaceLiteral) -> String {
+        switch literal {
+        case let .Int(value): "\(value)"
+        case let .Bool(value): value ? "true" : "false"
+        case let .Char(value): "'\(UnicodeScalar(value).map(String.init) ?? "_")'"
+        case let .Float(value): "\(Double(bitPattern: value))"
+        case let .String(value): "\"\(value)\""
         }
     }
 

@@ -217,11 +217,12 @@ func deleteFromFunctionBodyKeepsSymbols() {
 @Test
 func copyTyOnRebuild() {
     let program = parseProgram("func g() { f(1) }")
+    let context = Context()
     let functionDecl = program.statements[0] as! AST.FunctionDecl
     let originalCall = (blockBody(functionDecl)[0] as! AST.ExpressionStatement).expression
         as! AST.Call
     let originalLiteral = originalCall.arguments[0].value as! AST.IntegerLiteral
-    originalLiteral.ty = TrussType.StructType(id: Id.ASTTypeId(0), name: "Int")
+    originalLiteral.ty = context.structType(id: Id.ASTTypeId(0), name: "Int")
     let rewritten = IncrementLiteralRewriter().rewrite(program)
     let newFunctionDecl = rewritten.statements[0] as! AST.FunctionDecl
     let call = (blockBody(newFunctionDecl)[0] as! AST.ExpressionStatement).expression as! AST.Call

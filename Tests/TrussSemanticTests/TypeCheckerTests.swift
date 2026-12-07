@@ -99,7 +99,7 @@ func structWrappingBuiltinStorage() throws {
 func optionalAnnotation() throws {
     let (_, programs) = runTypeChecker(["struct S {}\nlet x: S?"])
     let variableDecl = programs[0].statements[1] as! AST.VariableDecl
-    let optional = try #require(variableDecl.symbol?.type as? TrussType.GenericInstantiation)
+    let optional = try #require(variableDecl.symbol?.type as? TrussType.ApplicationType)
     #expect((optional.base as? TrussType.NominalType)?.name == "Optional")
     #expect(optional.arguments.first is TrussType.StructType)
 }
@@ -155,7 +155,7 @@ func declaredFunctionType() throws {
     #expect(functionType.parameters[0].label == "a")
     #expect(functionType.parameters[0].type is TrussType.StructType)
     let optional = try #require(
-        functionType.parameters[1].type as? TrussType.GenericInstantiation
+        functionType.parameters[1].type as? TrussType.ApplicationType
     )
     #expect((optional.base as? TrussType.NominalType)?.name == "Optional")
     #expect(optional.arguments.first is TrussType.StructType)
@@ -479,9 +479,8 @@ func genericFunctionTypeIsForall() throws {
     let (_, programs) = runTypeChecker(["struct S { init() {} }\nfunc id<T>(x: T) -> T { x }"])
     let functionDecl = programs[0].statements[1] as! AST.FunctionDecl
     let forall = try #require(functionDecl.symbol?.forallType)
-    #expect(forall.parameters.count == 1)
-    #expect(forall.parameters[0].name == "T")
-    #expect(forall.body is TrussType.FunctionType)
+    #expect(forall.domain is TrussType.SortType)
+    #expect(forall.codomain is TrussType.FunctionType)
 }
 
 @Test
@@ -576,7 +575,7 @@ func optionalChainingMemberAccess() throws {
         )
     #expect(!context.diagnosticEngine.hasErrors)
     let variableDecl = programs[0].statements[4] as! AST.VariableDecl
-    let optional = try #require(variableDecl.symbol?.type as? TrussType.GenericInstantiation)
+    let optional = try #require(variableDecl.symbol?.type as? TrussType.ApplicationType)
     #expect((optional.base as? TrussType.NominalType)?.name == "Optional")
     #expect(optional.arguments.first is TrussType.StructType)
 }
@@ -837,7 +836,7 @@ func genericApplicationValueType() throws {
         return
     }
     let variableDecl = try #require(statements[0] as? AST.VariableDecl)
-    #expect(variableDecl.symbol?.type is TrussType.GenericInstantiation)
+    #expect(variableDecl.symbol?.type is TrussType.ApplicationType)
 }
 
 @Test
@@ -1602,7 +1601,7 @@ func tryQuestionWrapsResultInOptional() throws {
     )
     let variableDecl = programs[0].statements[3] as! AST.VariableDecl
     let type = try #require(variableDecl.symbol?.type)
-    #expect(((type as? TrussType.GenericInstantiation)?.base as? TrussType.NominalType)?.name == "Optional")
+    #expect(((type as? TrussType.ApplicationType)?.base as? TrussType.NominalType)?.name == "Optional")
 }
 
 @Test
@@ -1991,7 +1990,7 @@ func typeUseBeforeDeclarationInfersType() throws {
     let (_, programs) = runTypeChecker(["let tt = TT()\nstruct TT { init() {} }"])
     let variableDecl = try #require(programs[0].statements[0] as? AST.VariableDecl)
     let ttType = try #require(variableDecl.symbol?.type)
-    #expect(ttType is TrussType.GenericInstantiation)
+    #expect(ttType is TrussType.ApplicationType)
     let structDecl = try #require(programs[0].statements[1] as? AST.StructDecl)
     let initDecl = try #require(structDecl.body[0] as? AST.InitDecl)
     let initType = try #require(initDecl.symbol?.functionType)
@@ -2539,7 +2538,7 @@ func genericInstanceMethodSelfSymbolType() throws {
     let (context, programs) = runTypeChecker(["struct S<T> { func m() { self } }"])
     let structDecl = programs[0].statements[0] as! AST.StructDecl
     let selfSymbol = try selfSymbol(of: memberFunction("m", in: structDecl.symbol))
-    let selfType = try #require(selfSymbol.type as? TrussType.GenericInstantiation)
+    let selfType = try #require(selfSymbol.type as? TrussType.ApplicationType)
     #expect((selfType.base as? TrussType.NominalType)?.name == "S")
     #expect(selfType.arguments.count == 1)
     let parameter = try #require(selfType.arguments.first as? TrussType.GenericParamType)
@@ -3573,7 +3572,7 @@ private func resolvedTestType(_ type: TrussType.TrussType?) -> TrussType.TrussTy
 }
 
 private func genericInstantiationArgument(of call: AST.Call) -> TrussType.TrussType? {
-    guard let instantiation = resolvedTestType(call.ty) as? TrussType.GenericInstantiation else {
+    guard let instantiation = resolvedTestType(call.ty) as? TrussType.ApplicationType else {
         return nil
     }
     guard let argument = instantiation.arguments.first else {
@@ -3742,7 +3741,7 @@ func id(x: Int) -> Int { x }
 """
 
 private func genericInstantiationArguments(of call: AST.Call) -> [TrussType.TrussType]? {
-    guard let instantiation = resolvedTestType(call.ty) as? TrussType.GenericInstantiation else {
+    guard let instantiation = resolvedTestType(call.ty) as? TrussType.ApplicationType else {
         return nil
     }
     return instantiation.arguments.map { resolvedTestType($0) ?? $0 }

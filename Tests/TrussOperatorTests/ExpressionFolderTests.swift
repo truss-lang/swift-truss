@@ -312,14 +312,14 @@ func parentheticalFunctionReferenceKeepsOverloads() throws {
         "struct S {}\nfunc id(_ x: S) -> S { x }\nfunc main() {\n    let f = (id)\n}",
     ])
     #expect(!context.diagnosticEngine.hasErrors)
-    let funcDecl = programs[0].statements.first {
+    let funcDecl = try #require(programs[0].statements.first {
         ($0 as? AST.FunctionDecl)?.name.value == "main"
-    } as! AST.FunctionDecl
+    } as? AST.FunctionDecl)
     guard case let .Block(statements) = funcDecl.body else {
         Issue.record("main has no block body")
         return
     }
-    let variableDecl = statements[0] as! AST.VariableDecl
+    let variableDecl = try #require(statements[0] as? AST.VariableDecl)
     let parenthetical = try #require(variableDecl.initializer as? AST.Parenthetical)
     let initializer = try #require(parenthetical.inner as? AST.Variable)
     #expect(initializer.name.value == "id")
@@ -327,23 +327,23 @@ func parentheticalFunctionReferenceKeepsOverloads() throws {
 }
 
 @Test
-func ifConditionFolds() {
+func ifConditionFolds() throws {
     let (context, _, programs) = runFolded([
         "precedencegroup A {} precedencegroup B { higherThan: A } infix operator +: A "
             + "infix operator *: B func main() { if 1 + 2 * 3 { 4 + 5 } }",
     ])
     #expect(!context.diagnosticEngine.hasErrors)
-    let funcDecl = programs[0].statements.first(where: { $0 is AST.FunctionDecl }) as! AST.FunctionDecl
+    let funcDecl = try #require(programs[0].statements.first(where: { $0 is AST.FunctionDecl }) as? AST.FunctionDecl)
     let body = if case let .Block(stmts) = funcDecl.body {
         stmts
     } else {
         []
     }
-    let ifStmt = (body[0] as! AST.ExpressionStatement).expression as! AST.If
+    let ifStmt = try #require((body[0] as? AST.ExpressionStatement)?.expression as? AST.If)
     let condition = binary(ifStmt.condition, op: "+")
     #expect(integer(condition?.left, "1"))
     #expect(binary(condition?.right, op: "*") != nil)
-    let thenExpr = (ifStmt.then[0] as! AST.ExpressionStatement).expression
+    let thenExpr = try #require((ifStmt.then[0] as? AST.ExpressionStatement)?.expression)
     #expect(binary(thenExpr, op: "+") != nil)
 }
 
@@ -678,7 +678,7 @@ func genericApplicationWithClosureTypeArgumentInstantiatesClosureType() {
     ])
     #expect(!context.diagnosticEngine.hasErrors)
     let parameter = parameterType(programs[0], function: "take")
-    let instantiation = parameter?.ty as? TrussType.GenericInstantiation
+    let instantiation = parameter?.ty as? TrussType.ApplicationType
     #expect((instantiation?.base as? TrussType.NominalType)?.name == "Box")
     #expect(instantiation?.arguments.count == 1)
     let closure = instantiation?.arguments.first as? TrussType.ClosureType
@@ -686,7 +686,7 @@ func genericApplicationWithClosureTypeArgumentInstantiatesClosureType() {
     #expect((closure?.parameters.first?.type as? TrussType.BuiltinType)?.name == "Int32")
     #expect((closure?.returnType as? TrussType.BuiltinType)?.name == "Int32")
     let dump = AST.Dumper().dump(programs[0])
-    #expect(dump.contains("ty:Generic(StructType(Box)"))
+    #expect(dump.contains("ty:StructType(Box)"))
     #expect(dump.contains("(Builtin.Int32) -> Builtin.Int32"))
     #expect(!dump.contains("SequentialExpression"))
 }
@@ -699,7 +699,7 @@ func genericApplicationWithFunctionTypeArgumentInstantiatesFunctionType() {
     ])
     #expect(!context.diagnosticEngine.hasErrors)
     let parameter = parameterType(programs[0], function: "take")
-    let instantiation = parameter?.ty as? TrussType.GenericInstantiation
+    let instantiation = parameter?.ty as? TrussType.ApplicationType
     #expect((instantiation?.base as? TrussType.NominalType)?.name == "Box")
     let functionType = instantiation?.arguments.first as? TrussType.FunctionType
     #expect(functionType?.parameters.count == 0)

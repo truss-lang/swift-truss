@@ -869,7 +869,7 @@ func driverFoldsFunctionTypeGenericApplicationInReturnType() {
     #expect(!result.hasErrors)
     #expect(!result.stderr.contains("error:"))
     #expect(result.stdout.contains("FunctionDecl make"))
-    #expect(result.stdout.contains("GenericApplication ty:Generic(StructType(Box)"))
+    #expect(result.stdout.contains("GenericApplication ty:StructType(Box)"))
     #expect(result.stdout.contains("-Return"))
 }
 
@@ -895,7 +895,7 @@ func driverFoldsFunctionTypeGenericApplicationInCallPosition() {
     )
     #expect(!result.hasErrors)
     #expect(!result.stderr.contains("error:"))
-    #expect(result.stdout.contains("GenericApplication ty:Generic(StructType(Box)"))
+    #expect(result.stdout.contains("GenericApplication ty:StructType(Box)"))
     #expect(result.stdout.contains("willBeCalled"))
     #expect(result.stdout.contains("Argument label:v"))
 }
@@ -931,7 +931,7 @@ func driverTypeChecksExplicitClosureGenericArgument() throws {
     let result = Driver(config: DriverConfig(dumpAST: true)).run(files: [file])
     #expect(!result.hasErrors)
     #expect(result.stdout.contains("(Builtin.Int32) -> Builtin.Int32"))
-    #expect(result.stdout.contains("Generic(StructType(Box)"))
+    #expect(result.stdout.contains("StructType(Box)"))
 }
 
 @Test
@@ -962,8 +962,8 @@ func driverFoldsSharedGenericCloserInParameter() {
     )
     #expect(!result.hasErrors)
     #expect(!result.stderr.contains("error:"))
-    #expect(result.stdout.contains("GenericApplication ty:Generic(StructType(Box)"))
-    #expect(result.stdout.contains("(Builtin.Int32) -> Generic(StructType(Box)"))
+    #expect(result.stdout.contains("GenericApplication ty:StructType(Box)"))
+    #expect(result.stdout.contains("(Builtin.Int32) -> StructType(Box)"))
 }
 
 @Test
@@ -974,8 +974,8 @@ func driverFoldsSharedTripleGenericCloserInParameter() {
     )
     #expect(!result.hasErrors)
     #expect(!result.stderr.contains("error:"))
-    #expect(result.stdout.contains("(Builtin.Int32) -> Generic(StructType(Box)"))
-    #expect(result.stdout.contains("<Generic(StructType(Box)"))
+    #expect(result.stdout.contains("(Builtin.Int32) -> StructType(Box)"))
+    #expect(result.stdout.contains("<StructType(Box)"))
 }
 
 @Test
@@ -991,7 +991,7 @@ func driverFoldsSharedGenericCloserInCallPosition() {
     )
     #expect(!result.hasErrors)
     #expect(!result.stderr.contains("error:"))
-    #expect(result.stdout.contains("(Builtin.Int32) -> Generic(StructType(Box)"))
+    #expect(result.stdout.contains("(Builtin.Int32) -> StructType(Box)"))
     #expect(result.stdout.contains("willBeCalled"))
     #expect(result.stdout.contains("Argument label:v"))
 }
@@ -1005,6 +1005,6 @@ func driverFoldsSharedGenericCloserInReturnType() {
     #expect(!result.hasErrors)
     #expect(!result.stderr.contains("error:"))
     #expect(result.stdout.contains("FunctionDecl make"))
-    #expect(result.stdout.contains("(Builtin.Int32) -> Generic(StructType(Box)"))
+    #expect(result.stdout.contains("(Builtin.Int32) -> StructType(Box)"))
     #expect(result.stdout.contains("-Return"))
 }

@@ -92,14 +92,14 @@ public enum Builtin {
             symbol.access = .Public
             context.register(symbol: symbol)
             package.scope.types[info.name] = symbol
-            let builtinType = TrussType.BuiltinType(info.name)
+            let builtinType = context.builtinType(info.name)
             for opName in allOpNames {
                 guard allows(info, opName: opName) else {
                     continue
                 }
                 let arity = unaryArithOpNames.contains(opName) ? 1 : 2
                 let returnType: TrussType.TrussType =
-                    compareOpNames.contains(opName) ? TrussType.BuiltinType("Bool") : builtinType
+                    compareOpNames.contains(opName) ? context.builtinType("Bool") : builtinType
                 let functionName = "builtin_\(opName)_\(info.name.lowercased())"
                 let function = Symbol.FunctionSymbol(
                     id: context.nextSymbolId, name: functionName,
@@ -115,7 +115,7 @@ public enum Builtin {
                 let parameters = (0 ..< arity).map { _ in
                     TrussType.FunctionType.Parameter(label: nil, type: builtinType)
                 }
-                function.functionType = TrussType.FunctionType(
+                function.functionType = context.functionType(
                     parameters: parameters, returnType: returnType,
                 )
                 context.register(symbol: function)

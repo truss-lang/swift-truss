@@ -195,7 +195,7 @@ final class TypeLower {
             return existentialType(protocolIds: [protocolId(for: protocolType)])
         case let nominal as TrussType.NominalType:
             return nominalType(nominal)
-        case let optional as TrussType.GenericInstantiation
+        case let optional as TrussType.ApplicationType
             where (optional.base as? TrussType.NominalType)?.name == "Optional":
             if let wrapped = optional.arguments.first {
                 return optionalEnumType(wrapped)
@@ -224,15 +224,13 @@ final class TypeLower {
             var seen = Set<Id.ASTTypeId>()
             collectProtocolIds(of: composition, into: &protocolIds, seen: &seen)
             return existentialType(protocolIds: protocolIds)
-        case let instantiation as TrussType.GenericInstantiation:
+        case let instantiation as TrussType.ApplicationType:
             return lower(instantiation.base)
         case let variable as TrussType.TypeVariableType:
             if let binding = variable.binding {
                 return lower(binding)
             }
             return registry.voidType()
-        case let forall as TrussType.ForallType:
-            return lower(forall.body)
         case _ as TrussType.GenericParamType:
             return registry.voidType()
         default:

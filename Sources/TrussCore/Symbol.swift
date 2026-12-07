@@ -138,7 +138,7 @@ public enum Symbol {
         public var kind: Kind
         public var isBuiltin: Bool = false
         public var functionType: TrussType.FunctionType? = nil
-        public var forallType: TrussType.ForallType? = nil
+        public var forallType: TrussType.PiType? = nil
         public init(
             id: Id.SymbolId, name: String, locals: [VariableSymbol],
             scope: Scope, signature: FunctionSignature, kind: Kind = .Function

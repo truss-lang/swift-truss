@@ -200,13 +200,13 @@ public final class TypeChecker: AST.Visitor {
                 // TODO: emit error
             }
         case let dereference as AST.Dereference:
-            dereference.expression.ty = TrussType.PointerType(ty)
+            dereference.expression.ty = context.pointerType(ty)
             generateConstraints(dereference.expression, &constraints)
         case let addressOf as AST.AddressOf:
             let freshTy = freshTypeVariable()
             addressOf.expression.ty = freshTy
             generateConstraints(addressOf.expression, &constraints)
-            constraints.append(.Equals(ty, TrussType.PointerType(freshTy, isNonnull: true)))
+            constraints.append(.Equals(ty, context.pointerType(freshTy, isNonnull: true)))
         case let sizeofExpression as AST.SizeofExpression:
             let type = evaluate(sizeofExpression.type)
             sizeofExpression.typeType = type
@@ -259,7 +259,7 @@ public final class TypeChecker: AST.Visitor {
     }
 
     private func freshTypeVariable(_ name: String? = nil) -> TrussType.TypeVariableType {
-        let variable = TrussType.TypeVariableType(Id.TypeVariableId(nextTypeVariableId), name)
+        let variable = context.typeVariableType(Id.TypeVariableId(nextTypeVariableId), name)
         nextTypeVariableId += 1
         return variable
     }
@@ -314,7 +314,7 @@ public final class TypeChecker: AST.Visitor {
             result = evaluate(parenthetical.inner)
         case let pointerType as AST.PointerType:
             let pointee = evaluate(pointerType.wrappedType)
-            result = pointee is TrussType.ErrorType ? TrussType.ErrorType.INSTANCE : TrussType.PointerType(
+            result = pointee is TrussType.ErrorType ? TrussType.ErrorType.INSTANCE : context.pointerType(
                 pointee,
                 isNonnull: pointerType.isNonnull
             )
@@ -357,7 +357,7 @@ public final class TypeChecker: AST.Visitor {
             case "Never":
                 TrussType.NeverType.INSTANCE
             default:
-                TrussType.BuiltinType(builtin.name)
+                context.builtinType(builtin.name)
             }
         default:
             fatalError()
@@ -388,7 +388,7 @@ public final class TypeChecker: AST.Visitor {
         throwsClause: AST.ThrowsClause?,
         returnType: TrussType.TrussType
     ) -> TrussType.FunctionType {
-        TrussType.FunctionType(
+        context.functionType(
             selfType: selfType,
             parameters: zip(labels, parameterTypes).map { label, type in
                 TrussType.FunctionType.Parameter(label: label, type: type)

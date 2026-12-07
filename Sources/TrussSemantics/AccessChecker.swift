@@ -636,14 +636,14 @@ public final class AccessChecker: AST.Visitor {
         }
         let nominal: TrussType.NominalType? =
             ty as? TrussType.NominalType
-                ?? (ty as? TrussType.GenericInstantiation).flatMap {
+                ?? (ty as? TrussType.ApplicationType).flatMap {
                     if let base = $0.base as? TrussType.NominalType, base.name == "Optional" {
                         $0.arguments.first
                     } else {
                         nil
                     }
                 } as? TrussType.NominalType
-                ?? (ty as? TrussType.GenericInstantiation)?.base as? TrussType.NominalType
+                ?? (ty as? TrussType.ApplicationType)?.base as? TrussType.NominalType
         guard let nominal else {
             return nil
         }

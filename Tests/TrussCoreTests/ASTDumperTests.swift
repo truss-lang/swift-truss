@@ -473,20 +473,20 @@ func dumpTypeCheckerStructuralAnnotations() {
             |     `-Variable S ty:StructType(S)#0 sym:S#1
             |-VariableDecl g sym:g#9
             | `-Type
-            |   `-GenericApplication ty:Generic(StructType(Box)#1<StructType(S)#0>)
+            |   `-GenericApplication ty:StructType(Box)#1<StructType(S)#0>
             |     |-Variable Box ty:StructType(Box)#1 sym:Box#2
             |     `-Argument
             |       `-Variable S ty:StructType(S)#0 sym:S#1
             |-VariableDecl h sym:h#10
             | `-Type
-            |   `-GenericApplication ty:Generic(StructType(Box)#1<Optional(StructType(S)#0)>)
+            |   `-GenericApplication ty:StructType(Box)#1<Optional(StructType(S)#0)>
             |     |-Variable Box ty:StructType(Box)#1 sym:Box#2
             |     `-Argument
             |       `-OptionalType ? ty:Optional(StructType(S)#0)
             |         `-Variable S ty:StructType(S)#0 sym:S#1
             |-VariableDecl i sym:i#11
             | `-Type
-            |   `-GenericApplication ty:Generic(StructType(Box)#1<StructType(S)#0>)
+            |   `-GenericApplication ty:StructType(Box)#1<StructType(S)#0>
             |     |-Variable Box ty:StructType(Box)#1 sym:Box#2
             |     `-Argument
             |       `-Variable A ty:StructType(S)#0 sym:A#4
@@ -631,12 +631,12 @@ func dumpSubscriptAssignmentLeftValueSemantics() {
         `-FunctionDecl f sym:f#13
           |-VariableDecl s sym:s#12
           | `-Initializer
-          |   `-Call ty:Generic(StructType(S)#0<>)
+          |   `-Call ty:StructType(S)#0<>
           |     `-Variable S ty:StructType(S)#0.func() -> StructType(S)#0 sym:init#4 willBeCalled
           `-ExpressionStatement
             `-Binary = ty:VoidType
               |-Subscript ty:VoidType lvalue
-              | |-Variable s ty:Generic(StructType(S)#0<>) sym:s#12
+              | |-Variable s ty:StructType(S)#0<> sym:s#12
               | `-Argument
               |   `-IntegerLiteral 0
               `-IntegerLiteral 2

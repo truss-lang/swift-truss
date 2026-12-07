@@ -14,15 +14,15 @@ public final class TypeBuilder: AST.Visitor {
         build(symbol) { typeId, name in
             let type: TrussType.NominalType = switch symbol {
             case is Symbol.StructSymbol:
-                TrussType.StructType(id: typeId, name: name)
+                context.structType(id: typeId, name: name)
             case is Symbol.ClassSymbol:
-                TrussType.ClassType(id: typeId, name: name)
+                context.classType(id: typeId, name: name)
             case is Symbol.EnumSymbol:
-                TrussType.EnumType(id: typeId, name: name)
+                context.enumType(id: typeId, name: name)
             case is Symbol.ProtocolSymbol:
-                TrussType.ProtocolType(id: typeId, name: name)
+                context.protocolType(id: typeId, name: name)
             case is Symbol.ActorSymbol:
-                TrussType.ActorType(id: typeId, name: name)
+                context.actorType(id: typeId, name: name)
             default:
                 fatalError("unreachable: unknown nominal type symbol \(type(of: symbol))")
             }

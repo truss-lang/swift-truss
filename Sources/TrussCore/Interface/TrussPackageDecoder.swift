@@ -125,15 +125,78 @@ public struct TrussPackageDecoder {
             ))
         case .Variadic: return try .Variadic(decodeRef(&reader))
         case .GenericParam: return try .GenericParam(reader.string())
-        case .Forall:
-            let count = try Int(reader.u32())
-            var ps: [String] = []
-            for _ in 0 ..< count {
-                try ps.append(reader.string())
-            }
-            let b = try decodeRef(&reader)
-            return .Forall(ps, b)
         case .TypeVariable: return try .TypeVariable(Int(reader.u32()))
+        case .Application:
+            let base = try decodeRef(&reader)
+            let args = try decodeRefs(&reader)
+            return .Application(base, args)
+        case .Sort:
+            return try .Sort(decodeLevel(&reader))
+        case .Pi:
+            let name = try reader.stringOpt()
+            let domain = try decodeRef(&reader)
+            let codomain = try decodeRef(&reader)
+            return .Pi(name, domain, codomain)
+        case .Sigma:
+            let name = try reader.stringOpt()
+            let domain = try decodeRef(&reader)
+            let codomain = try decodeRef(&reader)
+            return .Sigma(name, domain, codomain)
+        case .BoundVariable:
+            return try .BoundVariable(Int(Int32(bitPattern: reader.u32())))
+        case .Lambda:
+            let name = try reader.stringOpt()
+            let body = try decodeRef(&reader)
+            return .Lambda(name, body)
+        case .Literal:
+            return try .Literal(decodeLiteral(&reader))
+        case .Constant:
+            let hasSymbol = try reader.bool()
+            let symbol = hasSymbol ? try reader.u64() : nil
+            return .Constant(symbol)
+        }
+    }
+
+    private func decodeLevel(_ reader: inout BitReader) throws -> InterfaceLevel {
+        switch try reader.u8() {
+        case 0:
+            return .Zero
+        case 1:
+            return try .Succ(decodeLevel(&reader))
+        case 2:
+            let lhs = try decodeLevel(&reader)
+            let rhs = try decodeLevel(&reader)
+            return .Max(lhs, rhs)
+        case 3:
+            let lhs = try decodeLevel(&reader)
+            let rhs = try decodeLevel(&reader)
+            return .IMax(lhs, rhs)
+        case 4:
+            let name = try reader.stringOpt()
+            let hasSymbolId = try reader.bool()
+            let symbolId = hasSymbolId ? try reader.u64() : nil
+            return .Param(name, symbolId)
+        case 5:
+            return try .Meta(reader.u64())
+        default:
+            throw TrussPackageCodecError.Truncated
+        }
+    }
+
+    private func decodeLiteral(_ reader: inout BitReader) throws -> InterfaceLiteral {
+        switch try reader.u8() {
+        case 0:
+            return try .Int(Int64(bitPattern: reader.u64()))
+        case 1:
+            return try .Bool(reader.bool())
+        case 2:
+            return try .Char(reader.u32())
+        case 3:
+            return try .Float(reader.u64())
+        case 4:
+            return try .String(reader.string())
+        default:
+            throw TrussPackageCodecError.Truncated
         }
     }
 

@@ -104,15 +104,31 @@ final class Mangler {
             return result
         case let variadic as TrussType.VariadicType:
             return "V" + typeName(variadic.base, modulePath: modulePath)
-        case let instantiation as TrussType.GenericInstantiation:
+        case let instantiation as TrussType.ApplicationType:
             var result = "G"
             result += typeName(instantiation.base, modulePath: modulePath)
             for argument in instantiation.arguments {
                 result += typeName(argument, modulePath: modulePath)
             }
             return result
-        case let forall as TrussType.ForallType:
-            return "A" + typeName(forall.body, modulePath: modulePath)
+        case let sort as TrussType.SortType:
+            return "S" + levelName(sort.level)
+        case let pi as TrussType.PiType:
+            return "Q"
+                + typeName(pi.domain, modulePath: modulePath)
+                + typeName(pi.codomain, modulePath: modulePath)
+        case let sigma as TrussType.SigmaType:
+            return "X"
+                + typeName(sigma.domain, modulePath: modulePath)
+                + typeName(sigma.codomain, modulePath: modulePath)
+        case let boundVariable as TrussType.BoundVariableType:
+            return "b\(boundVariable.index)"
+        case let lambda as TrussType.LambdaType:
+            return "L" + typeName(lambda.body, modulePath: modulePath)
+        case let literal as TrussType.LiteralType:
+            return literalName(literal.value)
+        case let constant as TrussType.ConstantType:
+            return constant.symbol.map { "D\($0.id)" } ?? "D0"
         case let genericParam as TrussType.GenericParamType:
             return "p" + genericParam.name
         case let variable as TrussType.TypeVariableType:
@@ -123,6 +139,38 @@ final class Mangler {
             }
         default:
             return "x"
+        }
+    }
+
+    private func levelName(_ level: TrussType.Level) -> String {
+        switch level {
+        case .Zero:
+            return "0"
+        case let .Succ(inner):
+            return "S" + levelName(inner)
+        case let .Max(lhs, rhs):
+            return "M" + levelName(lhs) + levelName(rhs)
+        case let .IMax(lhs, rhs):
+            return "I" + levelName(lhs) + levelName(rhs)
+        case let .Param(symbol):
+            return "p" + mangleIdentifier(symbol?.name ?? "_")
+        case let .Meta(id):
+            return "m\(id.id)"
+        }
+    }
+
+    private func literalName(_ value: TrussType.LiteralType.Value) -> String {
+        switch value {
+        case let .Int(intValue):
+            return "Ci\(intValue)"
+        case let .Bool(boolValue):
+            return boolValue ? "Cbt" : "Cbf"
+        case let .Char(charValue):
+            return "Cc\(charValue.unicodeScalars.first?.value ?? 0)"
+        case let .Float(floatValue):
+            return "Cf\(floatValue.bitPattern)"
+        case let .String(stringValue):
+            return "Cs" + mangleIdentifier(stringValue)
         }
     }
 

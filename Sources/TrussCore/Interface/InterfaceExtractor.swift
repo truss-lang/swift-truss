@@ -175,11 +175,11 @@ public struct InterfaceExtractor {
             ))
         case let n as TrussType.NominalType:
             .Nominal(n.name, [])
-        case let gi as TrussType.GenericInstantiation:
-            if let base = gi.base as? TrussType.NominalType {
-                .Nominal(base.name, gi.arguments.map(typeRef))
+        case let application as TrussType.ApplicationType:
+            if let base = application.base as? TrussType.NominalType {
+                .Nominal(base.name, application.arguments.map(typeRef))
             } else {
-                typeRef(gi.base)
+                .Application(typeRef(application.base), application.arguments.map(typeRef))
             }
         case let c as TrussType.CompositionType:
             .Composition(c.members.map(typeRef))
@@ -187,12 +187,56 @@ public struct InterfaceExtractor {
             .Variadic(typeRef(v.base))
         case let gp as TrussType.GenericParamType:
             .GenericParam(gp.name)
-        case let f as TrussType.ForallType:
-            .Forall(f.parameters.map(\.name), typeRef(f.body))
         case let tv as TrussType.TypeVariableType:
             .TypeVariable(Int(tv.id.id))
+        case let sort as TrussType.SortType:
+            .Sort(interfaceLevel(sort.level))
+        case let pi as TrussType.PiType:
+            .Pi(pi.binderName, typeRef(pi.domain), typeRef(pi.codomain))
+        case let sigma as TrussType.SigmaType:
+            .Sigma(sigma.binderName, typeRef(sigma.domain), typeRef(sigma.codomain))
+        case let boundVariable as TrussType.BoundVariableType:
+            .BoundVariable(boundVariable.index)
+        case let lambda as TrussType.LambdaType:
+            .Lambda(lambda.binderName, typeRef(lambda.body))
+        case let literal as TrussType.LiteralType:
+            .Literal(interfaceLiteral(literal.value))
+        case let constant as TrussType.ConstantType:
+            .Constant(constant.symbol?.id)
         default:
             .Builtin("unknown")
+        }
+    }
+
+    private func interfaceLevel(_ level: TrussType.Level) -> InterfaceLevel {
+        switch level {
+        case .Zero:
+            .Zero
+        case let .Succ(inner):
+            .Succ(interfaceLevel(inner))
+        case let .Max(lhs, rhs):
+            .Max(interfaceLevel(lhs), interfaceLevel(rhs))
+        case let .IMax(lhs, rhs):
+            .IMax(interfaceLevel(lhs), interfaceLevel(rhs))
+        case let .Param(symbol):
+            .Param(symbol?.name, symbol?.id.id)
+        case let .Meta(id):
+            .Meta(id.id)
+        }
+    }
+
+    private func interfaceLiteral(_ value: TrussType.LiteralType.Value) -> InterfaceLiteral {
+        switch value {
+        case let .Int(intValue):
+            .Int(intValue)
+        case let .Bool(boolValue):
+            .Bool(boolValue)
+        case let .Char(charValue):
+            .Char(charValue.unicodeScalars.first?.value ?? 0)
+        case let .Float(floatValue):
+            .Float(floatValue.bitPattern)
+        case let .String(stringValue):
+            .String(stringValue)
         }
     }
 }

@@ -57,9 +57,16 @@ public enum InterfaceTypeRefCode: UInt8 {
     case Composition = 8
     case Variadic = 9
     case GenericParam = 10
-    case Forall = 11
     case TypeVariable = 12
     case Closure = 13
+    case Application = 14
+    case Sort = 15
+    case Pi = 16
+    case Sigma = 17
+    case BoundVariable = 18
+    case Lambda = 19
+    case Literal = 20
+    case Constant = 21
 }
 
 public enum InterfaceTypeDeclCode: UInt8 {
@@ -266,8 +273,32 @@ public indirect enum InterfaceTypeRef: Equatable, Hashable {
     case Composition([InterfaceTypeRef])
     case Variadic(InterfaceTypeRef)
     case GenericParam(String)
-    case Forall([String], InterfaceTypeRef)
     case TypeVariable(Int)
+    case Application(InterfaceTypeRef, [InterfaceTypeRef])
+    case Sort(InterfaceLevel)
+    case Pi(String?, InterfaceTypeRef, InterfaceTypeRef)
+    case Sigma(String?, InterfaceTypeRef, InterfaceTypeRef)
+    case BoundVariable(Int)
+    case Lambda(String?, InterfaceTypeRef)
+    case Literal(InterfaceLiteral)
+    case Constant(UInt64?)
+}
+
+public indirect enum InterfaceLevel: Equatable, Hashable {
+    case Zero
+    case Succ(InterfaceLevel)
+    case Max(InterfaceLevel, InterfaceLevel)
+    case IMax(InterfaceLevel, InterfaceLevel)
+    case Param(String?, UInt64?)
+    case Meta(UInt64)
+}
+
+public enum InterfaceLiteral: Equatable, Hashable {
+    case Int(Int64)
+    case Bool(Bool)
+    case Char(UInt32)
+    case Float(UInt64)
+    case String(String)
 }
 
 public struct TrussPackageDocument {

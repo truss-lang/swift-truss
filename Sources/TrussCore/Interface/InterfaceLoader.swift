@@ -102,11 +102,11 @@ public struct InterfaceLoader {
         .NominalType
     {
         switch kind {
-        case .StructType: TrussType.StructType(id: id, name: name)
-        case .ClassType: TrussType.ClassType(id: id, name: name)
-        case .EnumType: TrussType.EnumType(id: id, name: name)
-        case .ProtocolType: TrussType.ProtocolType(id: id, name: name)
-        case .ActorType: TrussType.ActorType(id: id, name: name)
+        case .StructType: context.structType(id: id, name: name)
+        case .ClassType: context.classType(id: id, name: name)
+        case .EnumType: context.enumType(id: id, name: name)
+        case .ProtocolType: context.protocolType(id: id, name: name)
+        case .ActorType: context.actorType(id: id, name: name)
         }
     }
 
@@ -171,7 +171,7 @@ public struct InterfaceLoader {
             symbol.access = .Public
             symbol.packageId = property.packageId
             symbol.memberOf = owner?.id
-            symbol.functionType = TrussType.FunctionType(
+            symbol.functionType = context.functionType(
                 selfType: selfType,
                 parameters: isGetter
                     ? [] : [TrussType.FunctionType.Parameter(label: nil, type: valueType)],
@@ -218,24 +218,25 @@ public struct InterfaceLoader {
         case .Void: return TrussType.VoidType.INSTANCE
         case .Never: return TrussType.NeverType.INSTANCE
         case .Error: return TrussType.ErrorType.INSTANCE
-        case let .Builtin(n): return TrussType.BuiltinType(n)
+        case let .Builtin(n): return context.builtinType(n)
         case let .Nominal(n, _):
             if let proto = findProtocol(n) {
-                let t = TrussType.ProtocolType(id: proto.typeId ?? context.nextTypeId, name: n)
+                let t = context.protocolType(id: proto.typeId ?? context.nextTypeId, name: n)
                 t.symbol = proto
                 if proto.typeId == nil {
                     context.register(type: t); proto.typeId = t.id
                 }
                 return t
             }
-            let t = TrussType.StructType(id: context.nextTypeId, name: n)
+            let t = context.structType(id: context.nextTypeId, name: n)
             return t
-        case let .Pointer(p, nn): return TrussType.PointerType(makeTypeRef(p), isNonnull: nn)
+        case let .Pointer(p, nn): return context.pointerType(makeTypeRef(p), isNonnull: nn)
         case let .Tuple(els):
-            return TrussType
-                .TupleType(els.map { TrussType.TupleType.Element(label: $0.label, type: makeTypeRef($0.type)) })
+            return context.tupleType(els.map {
+                TrussType.TupleType.Element(label: $0.label, type: makeTypeRef($0.type))
+            })
         case let .Function(f):
-            return TrussType.FunctionType(
+            return context.functionType(
                 parameters: f.parameters.map { TrussType.FunctionType.Parameter(
                     label: $0.label,
                     type: makeTypeRef($0.type)
@@ -244,7 +245,7 @@ public struct InterfaceLoader {
                 throwsTypes: f.throwsTypes.map(makeTypeRef), returnType: makeTypeRef(f.returnType)
             )
         case let .Closure(c):
-            return TrussType.ClosureType(
+            return context.closureType(
                 parameters: c.parameters.map { TrussType.ClosureType.Parameter(
                     label: $0.label,
                     type: makeTypeRef($0.type)
@@ -252,13 +253,56 @@ public struct InterfaceLoader {
                 isVariadic: c.isVariadic, isAsync: c.isAsync, isThrowing: c.isThrowing,
                 throwsTypes: c.throwsTypes.map(makeTypeRef), returnType: makeTypeRef(c.returnType)
             )
-        case let .Composition(m): return TrussType.CompositionType(m.map(makeTypeRef))
-        case let .Variadic(b): return TrussType.VariadicType(makeTypeRef(b))
-        case let .GenericParam(n): return TrussType.GenericParamType(n)
-        case let .Forall(ps, b):
-            let params = ps.map { Symbol.GenericParamSymbol(id: context.nextSymbolId, name: $0) }
-            return TrussType.ForallType(parameters: params, body: makeTypeRef(b))
-        case let .TypeVariable(i): return TrussType.TypeVariableType(Id.TypeVariableId(UInt64(i)))
+        case let .Composition(m): return context.compositionType(m.map(makeTypeRef))
+        case let .Variadic(b): return context.variadicType(makeTypeRef(b))
+        case let .GenericParam(n): return context.genericParamType(n)
+        case let .TypeVariable(i): return context.typeVariableType(Id.TypeVariableId(UInt64(i)))
+        case let .Application(base, args):
+            return context.applicationType(base: makeTypeRef(base), arguments: args.map(makeTypeRef))
+        case let .Sort(level): return context.sortType(trussLevel(level))
+        case let .Pi(name, domain, codomain):
+            return context.piType(binderName: name, domain: makeTypeRef(domain), codomain: makeTypeRef(codomain))
+        case let .Sigma(name, domain, codomain):
+            return context.sigmaType(binderName: name, domain: makeTypeRef(domain), codomain: makeTypeRef(codomain))
+        case let .BoundVariable(index): return context.boundVariableType(index)
+        case let .Lambda(name, body): return context.lambdaType(binderName: name, body: makeTypeRef(body))
+        case let .Literal(literal): return context.literalType(trussLiteral(literal))
+        case let .Constant(symbol): return context.constantType(symbol.map { Id.SymbolId($0) })
+        }
+    }
+
+    private func trussLevel(_ level: InterfaceLevel) -> TrussType.Level {
+        switch level {
+        case .Zero:
+            return .Zero
+        case let .Succ(inner):
+            return .Succ(trussLevel(inner))
+        case let .Max(lhs, rhs):
+            return .Max(trussLevel(lhs), trussLevel(rhs))
+        case let .IMax(lhs, rhs):
+            return .IMax(trussLevel(lhs), trussLevel(rhs))
+        case let .Param(name, symbolId):
+            guard let name, let symbolId else {
+                return .Param(nil)
+            }
+            return .Param(Symbol.GenericParamSymbol(id: Id.SymbolId(symbolId), name: name))
+        case let .Meta(id):
+            return .Meta(Id.TypeVariableId(id))
+        }
+    }
+
+    private func trussLiteral(_ literal: InterfaceLiteral) -> TrussType.LiteralType.Value {
+        switch literal {
+        case let .Int(value):
+            return .Int(value)
+        case let .Bool(value):
+            return .Bool(value)
+        case let .Char(value):
+            return .Char(Character(UnicodeScalar(value).map(String.init) ?? " "))
+        case let .Float(value):
+            return .Float(Double(bitPattern: value))
+        case let .String(value):
+            return .String(value)
         }
     }
 

@@ -166,19 +166,29 @@ public extension AST {
                     + composition.members.map(typeText).joined(separator: " & ") + ")"
             case let variadic as TrussType.VariadicType:
                 return "Variadic(\(typeText(variadic.base)))"
-            case let generic as TrussType.GenericInstantiation:
-                return "Generic(\(typeText(generic.base))<"
-                    + generic.arguments.map(typeText).joined(separator: ", ") + ">)"
+            case let application as TrussType.ApplicationType:
+                return typeText(application.base)
+                    + "<" + application.arguments.map(typeText).joined(separator: ", ") + ">"
             case let variable as TrussType.TypeVariableType:
                 let name = variable.name ?? "\(variable.id.id)"
                 if let binding = variable.binding {
                     return "Var(\(name))->\(typeText(binding))"
                 }
                 return "Var(\(name))"
-            case let forall as TrussType.ForallType:
-                return "forall "
-                    + forall.parameters.map(\.name).joined(separator: ", ") + ". "
-                    + typeText(forall.body)
+            case let sort as TrussType.SortType:
+                return "Sort(\(sort.level.text))"
+            case let pi as TrussType.PiType:
+                return "(\(pi.binderName ?? "_"): \(typeText(pi.domain))) -> \(typeText(pi.codomain))"
+            case let sigma as TrussType.SigmaType:
+                return "(\(sigma.binderName ?? "_"): \(typeText(sigma.domain))) * \(typeText(sigma.codomain))"
+            case let boundVariable as TrussType.BoundVariableType:
+                return "_\(boundVariable.index)"
+            case let lambda as TrussType.LambdaType:
+                return "fun \(lambda.binderName ?? "_") => \(typeText(lambda.body))"
+            case let literal as TrussType.LiteralType:
+                return literal.value.text
+            case let constant as TrussType.ConstantType:
+                return constant.symbol.map { "#\($0.id)" } ?? "#_"
             case let genericParam as TrussType.GenericParamType:
                 return "GenericParam(\(genericParam.name))"
             default: return "?"
@@ -191,30 +201,12 @@ public extension AST {
             isAsync: Bool, isThrowing: Bool, throwsTypes: [TrussType.TrussType],
             returnType: TrussType.TrussType
         ) -> String {
-            let selfText = selfType.map { typeText($0) + "." } ?? ""
-            var text = selfText + (isFunction ? "func(" : "(")
-            text += parameters.enumerated().map { index, parameter in
-                var type = typeText(parameter.type)
-                if isVariadic, index == parameters.count - 1 {
-                    type += "..."
-                }
-                if let label = parameter.label {
-                    return "\(label): \(type)"
-                }
-                return type
-            }.joined(separator: ", ")
-            text += ")"
-            if isAsync {
-                text += " async"
-            }
-            if isThrowing {
-                text += " throws"
-                if !throwsTypes.isEmpty {
-                    text += "(" + throwsTypes.map(typeText).joined(separator: ", ") + ")"
-                }
-            }
-            text += " -> " + typeText(returnType)
-            return text
+            typeCallableText(
+                parameters: parameters.map { (label: $0.label, type: typeText($0.type)) },
+                selfType: selfType.map(typeText), isFunction: isFunction, isVariadic: isVariadic,
+                isAsync: isAsync, isThrowing: isThrowing,
+                throwsTypes: throwsTypes.map(typeText), returnType: typeText(returnType),
+            )
         }
 
         private func nominalKind(_ type: TrussType.NominalType) -> String {
